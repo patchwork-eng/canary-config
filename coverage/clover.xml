@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<coverage generated="1774074955711" clover="3.2.0">
-  <project timestamp="1774074955711" name="All files">
+<coverage generated="1774101405142" clover="3.2.0">
+  <project timestamp="1774101405142" name="All files">
     <metrics statements="396" coveredstatements="236" conditionals="194" coveredconditionals="111" methods="35" coveredmethods="22" elements="625" coveredelements="369" complexity="0" loc="396" ncloc="396" packages="1" files="8" classes="8"/>
     <file name="config.js" path="C:\Users\jbdri\.openclaw\workspace\canary-config-build\src\config.js">
       <metrics statements="21" coveredstatements="21" conditionals="20" coveredconditionals="17" methods="4" coveredmethods="4"/>

@@ -135,7 +135,7 @@ describe('output.js', () => {
       expect(comment).toContain('All env vars are properly documented');
     });
 
-    test('includes Openclaw suite footer', () => {
+    test('includes Patchwork suite footer', () => {
       const result = {
         missingFromTemplate: [],
         orphanedInTemplate: [],
@@ -144,7 +144,7 @@ describe('output.js', () => {
 
       const comment = generatePRComment(result);
 
-      expect(comment).toContain('Openclaw Suite');
+      expect(comment).toContain('Canary Config');
       expect(comment).toContain('Difflog');
       expect(comment).toContain('AutoPR');
       expect(comment).toContain('Fragile');

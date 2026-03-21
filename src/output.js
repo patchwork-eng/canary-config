@@ -152,7 +152,7 @@ function generatePRComment(result) {
   }
 
   lines.push('---');
-  lines.push('_Part of the [Openclaw Suite](https://github.com/openclaw) — also check out [Difflog](https://github.com/openclaw/difflog), [AutoPR](https://github.com/openclaw/autopr), and [Fragile](https://github.com/openclaw/fragile)_');
+  lines.push('_[Canary Config](https://canaryconfig.dev) by [Patchwork](https://github.com/patchwork-eng) · also in the suite: [Difflog](https://difflog.io) · [AutoPR](https://autopr.dev) · [Fragile](https://usefragile.dev)_');
 
   return lines.join('\n');
 }

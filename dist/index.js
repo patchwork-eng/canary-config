@@ -34404,7 +34404,7 @@ module.exports = {
 /***/ 9898:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
-const { isPlatformVar } = __nccwpck_require__(5021);
+const { isPlatformVar, isBundlerVar } = __nccwpck_require__(5021);
 
 /**
  * Computes the difference between declared and used environment variables
@@ -34419,6 +34419,7 @@ function computeDiff(declaredVars, usedVars, config) {
     ...config.ignore_vars,
     ...config.optional_vars,
     ...config.legacy_vars,
+    ...(config.test_only_vars || []),
   ]);
 
   // Check which used vars are missing from template
@@ -34430,6 +34431,11 @@ function computeDiff(declaredVars, usedVars, config) {
 
     // Skip if platform var
     if (isPlatformVar(varName, config.platform_vars)) {
+      continue;
+    }
+
+    // Skip bundler-prefix vars (VITE_, REACT_APP_, NEXT_PUBLIC_, etc.)
+    if (isBundlerVar(varName)) {
       continue;
     }
 
@@ -34590,7 +34596,8 @@ async function run() {
 
       const missingVarNames = missingFromTemplate.map(m => m.name);
       const baselineContent = generateBaselineConfig(missingVarNames);
-      const baselineConfigPath = path.join(rootDir, '.canary.yml');
+      // Use the same path that was loaded as the config (respects config_file input)
+      const baselineConfigPath = configPath;
 
       if (fs.existsSync(baselineConfigPath)) {
         console.log('⚠️  .canary.yml already exists. Baseline mode aborted.');
@@ -34756,8 +34763,10 @@ const LANGUAGE_PATTERNS = {
       /\$\{?([A-Z_][A-Z0-9_]*)\}?/g,
     ],
     dynamicPatterns: [],
-    // Special handling: skip lines starting with ENV or ARG
-    skipLinePatterns: [/^\s*(?:ENV|ARG)\s+[A-Z_][A-Z0-9_]*\s*=/],
+    // Skip ENV KEY=VAL declaration lines (ARG names are tracked separately via argPattern)
+    skipLinePatterns: [/^\s*ENV\s+[A-Z_][A-Z0-9_]*\s*=/i],
+    // Pattern to collect declared ARG names (these are build-time, not runtime env vars)
+    argPattern: /^\s*ARG\s+([A-Z_][A-Z0-9_]*)(?:\s*=.*)?$/i,
   },
 
   // Java / Kotlin
@@ -34817,11 +34826,29 @@ function extractVarsFromContent(content, language) {
   const dynamicRefs = [];
   const lines = content.split('\n');
 
+  // Pre-pass: collect Dockerfile ARG names so we don't flag them as missing env vars.
+  // ARG instructions declare build-time variables, not runtime environment variables.
+  const dockerfileArgNames = new Set();
+  if (config.argPattern) {
+    for (const line of lines) {
+      const argMatch = line.match(config.argPattern);
+      if (argMatch) {
+        dockerfileArgNames.add(argMatch[1].toUpperCase());
+      }
+    }
+  }
+
   lines.forEach((line, lineIndex) => {
     // Skip lines that should be ignored (e.g., ENV declarations in Dockerfile)
     if (config.skipLinePatterns) {
       const shouldSkip = config.skipLinePatterns.some(pattern => pattern.test(line));
       if (shouldSkip) return;
+    }
+
+    // Also skip ARG declaration lines themselves
+    if (config.argPattern && config.argPattern.test(line)) {
+      config.argPattern.lastIndex = 0;
+      return;
     }
 
     // Check for dynamic references
@@ -34855,6 +34882,11 @@ function extractVarsFromContent(content, language) {
 
           // Normalize to uppercase
           varName = varName.toUpperCase();
+
+          // Skip Dockerfile ARG-declared names — they're build-time, not runtime env vars
+          if (dockerfileArgNames.has(varName)) {
+            continue;
+          }
 
           vars.push({
             name: varName,
@@ -35035,7 +35067,7 @@ function generatePRComment(result) {
   }
 
   lines.push('---');
-  lines.push('_Part of the [Openclaw Suite](https://github.com/openclaw) — also check out [Difflog](https://github.com/openclaw/difflog), [AutoPR](https://github.com/openclaw/autopr), and [Fragile](https://github.com/openclaw/fragile)_');
+  lines.push('_[Canary Config](https://canaryconfig.dev) by [Patchwork](https://github.com/patchwork-eng) · also in the suite: [Difflog](https://difflog.io) · [AutoPR](https://autopr.dev) · [Fragile](https://usefragile.dev)_');
 
   return lines.join('\n');
 }
@@ -35291,6 +35323,9 @@ const path = __nccwpck_require__(6928);
 const { minimatch } = __nccwpck_require__(6507);
 const { getLanguageForFile, extractVarsFromContent } = __nccwpck_require__(906);
 
+// Skip files larger than 1 MB to avoid OOM on minified bundles / binary blobs
+const MAX_FILE_SIZE_BYTES = 1 * 1024 * 1024; // 1 MB
+
 // Built-in ignore patterns (always excluded)
 const BUILT_IN_IGNORES = [
   'node_modules/**',
@@ -35405,6 +35440,15 @@ function scanSourceFiles(rootDir, sourceDirs, ignorePatterns, scanTestFiles) {
       scannedFiles++;
 
       try {
+        // Guard: skip files that exceed the size limit
+        const stat = fs.statSync(fileInfo.path);
+        if (stat.size > MAX_FILE_SIZE_BYTES) {
+          console.warn(
+            `Warning: Skipping ${fileInfo.relativePath} (${Math.round(stat.size / 1024)} KB exceeds ${MAX_FILE_SIZE_BYTES / 1024} KB limit)`
+          );
+          continue;
+        }
+
         const content = fs.readFileSync(fileInfo.path, 'utf-8');
         const { vars, dynamicRefs: fileDynamicRefs } = extractVarsFromContent(
           content,
@@ -35447,6 +35491,7 @@ module.exports = {
   isIgnored,
   BUILT_IN_IGNORES,
   TEST_FILE_PATTERNS,
+  MAX_FILE_SIZE_BYTES,
 };
 
 
