@@ -3,6 +3,9 @@ const path = require('path');
 const { minimatch } = require('minimatch');
 const { getLanguageForFile, extractVarsFromContent } = require('./languages');
 
+// Skip files larger than 1 MB to avoid OOM on minified bundles / binary blobs
+const MAX_FILE_SIZE_BYTES = 1 * 1024 * 1024; // 1 MB
+
 // Built-in ignore patterns (always excluded)
 const BUILT_IN_IGNORES = [
   'node_modules/**',
@@ -117,6 +120,15 @@ function scanSourceFiles(rootDir, sourceDirs, ignorePatterns, scanTestFiles) {
       scannedFiles++;
 
       try {
+        // Guard: skip files that exceed the size limit
+        const stat = fs.statSync(fileInfo.path);
+        if (stat.size > MAX_FILE_SIZE_BYTES) {
+          console.warn(
+            `Warning: Skipping ${fileInfo.relativePath} (${Math.round(stat.size / 1024)} KB exceeds ${MAX_FILE_SIZE_BYTES / 1024} KB limit)`
+          );
+          continue;
+        }
+
         const content = fs.readFileSync(fileInfo.path, 'utf-8');
         const { vars, dynamicRefs: fileDynamicRefs } = extractVarsFromContent(
           content,
@@ -159,4 +171,5 @@ module.exports = {
   isIgnored,
   BUILT_IN_IGNORES,
   TEST_FILE_PATTERNS,
+  MAX_FILE_SIZE_BYTES,
 };

@@ -85,7 +85,8 @@ async function run() {
 
       const missingVarNames = missingFromTemplate.map(m => m.name);
       const baselineContent = generateBaselineConfig(missingVarNames);
-      const baselineConfigPath = path.join(rootDir, '.canary.yml');
+      // Use the same path that was loaded as the config (respects config_file input)
+      const baselineConfigPath = configPath;
 
       if (fs.existsSync(baselineConfigPath)) {
         console.log('⚠️  .canary.yml already exists. Baseline mode aborted.');

@@ -1,4 +1,4 @@
-const { isPlatformVar } = require('./platform-vars');
+const { isPlatformVar, isBundlerVar } = require('./platform-vars');
 
 /**
  * Computes the difference between declared and used environment variables
@@ -13,6 +13,7 @@ function computeDiff(declaredVars, usedVars, config) {
     ...config.ignore_vars,
     ...config.optional_vars,
     ...config.legacy_vars,
+    ...(config.test_only_vars || []),
   ]);
 
   // Check which used vars are missing from template
@@ -24,6 +25,11 @@ function computeDiff(declaredVars, usedVars, config) {
 
     // Skip if platform var
     if (isPlatformVar(varName, config.platform_vars)) {
+      continue;
+    }
+
+    // Skip bundler-prefix vars (VITE_, REACT_APP_, NEXT_PUBLIC_, etc.)
+    if (isBundlerVar(varName)) {
       continue;
     }
 

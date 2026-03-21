@@ -87,8 +87,10 @@ const LANGUAGE_PATTERNS = {
       /\$\{?([A-Z_][A-Z0-9_]*)\}?/g,
     ],
     dynamicPatterns: [],
-    // Special handling: skip lines starting with ENV or ARG
-    skipLinePatterns: [/^\s*(?:ENV|ARG)\s+[A-Z_][A-Z0-9_]*\s*=/],
+    // Skip ENV KEY=VAL declaration lines (ARG names are tracked separately via argPattern)
+    skipLinePatterns: [/^\s*ENV\s+[A-Z_][A-Z0-9_]*\s*=/i],
+    // Pattern to collect declared ARG names (these are build-time, not runtime env vars)
+    argPattern: /^\s*ARG\s+([A-Z_][A-Z0-9_]*)(?:\s*=.*)?$/i,
   },
 
   // Java / Kotlin
@@ -148,11 +150,29 @@ function extractVarsFromContent(content, language) {
   const dynamicRefs = [];
   const lines = content.split('\n');
 
+  // Pre-pass: collect Dockerfile ARG names so we don't flag them as missing env vars.
+  // ARG instructions declare build-time variables, not runtime environment variables.
+  const dockerfileArgNames = new Set();
+  if (config.argPattern) {
+    for (const line of lines) {
+      const argMatch = line.match(config.argPattern);
+      if (argMatch) {
+        dockerfileArgNames.add(argMatch[1].toUpperCase());
+      }
+    }
+  }
+
   lines.forEach((line, lineIndex) => {
     // Skip lines that should be ignored (e.g., ENV declarations in Dockerfile)
     if (config.skipLinePatterns) {
       const shouldSkip = config.skipLinePatterns.some(pattern => pattern.test(line));
       if (shouldSkip) return;
+    }
+
+    // Also skip ARG declaration lines themselves
+    if (config.argPattern && config.argPattern.test(line)) {
+      config.argPattern.lastIndex = 0;
+      return;
     }
 
     // Check for dynamic references
@@ -186,6 +206,11 @@ function extractVarsFromContent(content, language) {
 
           // Normalize to uppercase
           varName = varName.toUpperCase();
+
+          // Skip Dockerfile ARG-declared names — they're build-time, not runtime env vars
+          if (dockerfileArgNames.has(varName)) {
+            continue;
+          }
 
           vars.push({
             name: varName,
