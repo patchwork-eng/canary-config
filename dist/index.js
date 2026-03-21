@@ -34349,9 +34349,20 @@ function loadConfig(configPath) {
       return defaultConfig;
     }
 
-    // Normalize all var names to uppercase
-    const normalizeVarList = (list) => {
-      if (!Array.isArray(list)) return [];
+    // Normalize all var names to uppercase.
+    // Warns when the caller provides a scalar (string) instead of an array — a common
+    // YAML authoring mistake (e.g.  ignore_vars: "MY_VAR"  instead of  ignore_vars: [MY_VAR]).
+    // Returns [] in that case so the rest of the pipeline still runs cleanly.
+    const normalizeVarList = (list, fieldName) => {
+      if (list === undefined || list === null) return [];
+      if (!Array.isArray(list)) {
+        console.warn(
+          `Warning: '${fieldName}' in ${configPath} should be a YAML list (array), ` +
+          `got ${typeof list}. The value will be ignored. ` +
+          `Wrap it in square brackets: ${fieldName}: [${list}]`
+        );
+        return [];
+      }
       return list.map(v => String(v).toUpperCase());
     };
 
@@ -34377,12 +34388,12 @@ function loadConfig(configPath) {
     }
 
     return {
-      ignore_vars: normalizeVarList(parsed.ignore_vars || []),
-      optional_vars: normalizeVarList(parsed.optional_vars || []),
-      legacy_vars: normalizeVarList(parsed.legacy_vars || []),
-      test_only_vars: normalizeVarList(parsed.test_only_vars || []),
+      ignore_vars: normalizeVarList(parsed.ignore_vars, 'ignore_vars'),
+      optional_vars: normalizeVarList(parsed.optional_vars, 'optional_vars'),
+      legacy_vars: normalizeVarList(parsed.legacy_vars, 'legacy_vars'),
+      test_only_vars: normalizeVarList(parsed.test_only_vars, 'test_only_vars'),
       ignore_paths: Array.isArray(parsed.ignore_paths) ? parsed.ignore_paths : [],
-      platform_vars: normalizeVarList(parsed.platform_vars || []),
+      platform_vars: normalizeVarList(parsed.platform_vars, 'platform_vars'),
       manual_vars: manualVars,
     };
   } catch (error) {
@@ -34506,13 +34517,15 @@ function determineConfidence(varName, refs) {
   const uniqueFiles = new Set(refs.map(r => r.file));
   const multipleFiles = uniqueFiles.size > 1;
 
-  // Check for optional/conditional path indicators
-  const file = refs[0].file.toLowerCase();
+  // Check for optional/conditional path indicators in ALL refs (escalation: if ANY ref is high-confidence, use HIGH)
   const lowConfidenceIndicators = ['optional', 'fallback', 'default', 'maybe', '/if/', 'feature'];
-  const hasLowConfidenceIndicator = lowConfidenceIndicators.some(indicator => file.includes(indicator));
+  const allRefsLowConfidence = refs.every(ref => {
+    const file = ref.file.toLowerCase();
+    return lowConfidenceIndicators.some(indicator => file.includes(indicator));
+  });
 
-  // LOW: single file with optional/conditional path indicators
-  if (!multipleFiles && hasLowConfidenceIndicator) {
+  // LOW: single file with ALL refs in optional/conditional paths
+  if (!multipleFiles && allRefsLowConfidence) {
     return 'LOW';
   }
 
@@ -34822,9 +34835,11 @@ const LANGUAGE_PATTERNS = {
     extensions: ['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs'],
     patterns: [
       // process.env.VARNAME
+      // process.env?.VARNAME    (optional chaining on env object)
       // process.env['VARNAME']
       // process.env["VARNAME"]
-      /process\.env(?:\.([A-Z_][A-Z0-9_]*)|\[['"]([A-Z_][A-Z0-9_]*)['"]\])/g,
+      // process.env?.["VARNAME"] (optional chaining + bracket)
+      /process\.env\??(?:\.([A-Z_][A-Z0-9_]*)|\??\.?\[['"]([A-Z_][A-Z0-9_]*)['"]\])/g,
       // import.meta.env.VARNAME (Vite/ESM)
       /import\.meta\.env\.([A-Z_][A-Z0-9_]*)/g,
     ],
@@ -34844,6 +34859,7 @@ const LANGUAGE_PATTERNS = {
     ],
     dynamicPatterns: [
       /os\.environ\[(?!['"]).+?\]/g,
+      /os\.environ\.get\s*\((?!['"]).+?\)/g,
     ],
   },
 
@@ -35058,62 +35074,135 @@ const core = __nccwpck_require__(7484);
 const github = __nccwpck_require__(3228);
 
 /**
- * Pattern-based heuristic descriptions for common env vars
+ * Known semantic domains for context hints
+ * Each entry: [namePattern, pathPattern, hintText]
+ * namePattern: substring to find in var name (case-insensitive)
+ * pathPattern: substring to find in file path (case-insensitive), null = any path
+ * hintText: short label (max 40 chars, no period)
  */
-const VAR_DESCRIPTION_PATTERNS = {
-  stripe: 'payment processing',
-  db: 'database connection',
-  database: 'database connection',
-  postgres: 'PostgreSQL database',
-  mysql: 'MySQL database',
-  mongo: 'MongoDB connection',
-  redis: 'cache/session store',
-  auth: 'authentication',
-  jwt: 'authentication token',
-  token: 'authentication',
-  secret: 'secret key',
-  api_key: 'API authentication',
-  apikey: 'API authentication',
-  key: 'API key',
-  webhook: 'webhook integration',
-  slack: 'Slack integration',
-  email: 'email service',
-  smtp: 'email delivery',
-  sendgrid: 'email delivery',
-  twilio: 'SMS/phone service',
-  s3: 'file storage',
-  bucket: 'cloud storage',
-  aws: 'AWS service',
-  gcp: 'Google Cloud service',
-  azure: 'Azure service',
-  sentry: 'error tracking',
-  log: 'logging service',
-  analytics: 'analytics tracking',
-};
+const SEMANTIC_DOMAINS = [
+  // Stripe (most specific first)
+  ['stripe', 'webhook', 'Stripe webhook verification'],
+  ['stripe', 'payment', 'Stripe payment processing'],
+  ['stripe', 'checkout', 'Stripe payment processing'],
+  ['stripe', 'price', 'Stripe payment processing'],
+  ['stripe', 'product', 'Stripe payment processing'],
+  ['stripe', null, 'Stripe API'],
+
+  // AWS (most specific first)
+  ['aws_access', 's3', 'AWS S3 access'],
+  ['aws_secret', 's3', 'AWS S3 access'],
+  ['aws_access', 'upload', 'AWS S3 access'],
+  ['aws_secret', 'upload', 'AWS S3 access'],
+  ['aws_access', 'storage', 'AWS S3 access'],
+  ['aws_secret', 'storage', 'AWS S3 access'],
+  ['aws_access', null, 'AWS credentials'],
+  ['aws_secret', null, 'AWS credentials'],
+
+  // Database
+  ['database_url', null, 'Database connection'],
+  ['db_url', null, 'Database connection'],
+  ['postgres', null, 'Database connection'],
+  ['mysql', null, 'Database connection'],
+  ['mongo', null, 'Database connection'],
+
+  // Redis (most specific first)
+  ['redis', 'session', 'Redis session/cache'],
+  ['redis', 'cache', 'Redis session/cache'],
+  ['redis', 'queue', 'Redis queue'],
+  ['redis', 'worker', 'Redis queue'],
+  ['redis', 'job', 'Redis queue'],
+  ['redis', null, 'Redis connection'],
+
+  // JWT
+  ['jwt', 'auth', 'JWT signing key'],
+  ['jwt_secret', 'auth', 'JWT signing key'],
+  ['jwt', 'middleware', 'JWT signing key'],
+  ['jwt_secret', 'middleware', 'JWT signing key'],
+  ['jwt', 'token', 'JWT signing key'],
+  ['jwt_secret', 'token', 'JWT signing key'],
+
+  // Auth0
+  ['auth0', null, 'Auth0 integration'],
+
+  // Email services
+  ['sendgrid', 'mail', 'Email service'],
+  ['mailgun', 'mail', 'Email service'],
+  ['ses', 'mail', 'Email service'],
+  ['smtp', 'mail', 'Email service'],
+  ['sendgrid', 'email', 'Email service'],
+  ['mailgun', 'email', 'Email service'],
+  ['ses', 'email', 'Email service'],
+  ['smtp', 'email', 'Email service'],
+  ['sendgrid', 'notify', 'Email service'],
+  ['mailgun', 'notify', 'Email service'],
+  ['ses', 'notify', 'Email service'],
+  ['smtp', 'notify', 'Email service'],
+
+  // Twilio (most specific first)
+  ['twilio', 'sms', 'Twilio SMS'],
+  ['twilio', 'phone', 'Twilio SMS'],
+  ['twilio', 'message', 'Twilio SMS'],
+  ['twilio', null, 'Twilio API'],
+
+  // AI
+  ['openai', null, 'AI API key'],
+  ['anthropic', null, 'AI API key'],
+
+  // GitHub
+  ['github_token', null, 'GitHub API access'],
+  ['gh_token', null, 'GitHub API access'],
+
+  // Monitoring
+  ['sentry', null, 'Sentry error tracking'],
+  ['datadog', null, 'Datadog monitoring'],
+
+  // Other services
+  ['cloudflare', null, 'Cloudflare API'],
+  ['algolia', null, 'Algolia search'],
+  ['pusher', null, 'Pusher realtime'],
+  ['firebase', null, 'Firebase integration'],
+
+  // Google (most specific first)
+  ['google', 'oauth', 'Google OAuth'],
+  ['google', 'client', 'Google OAuth'],
+  ['google', 'credential', 'Google OAuth'],
+  ['google', 'api', 'Google API'],
+];
 
 /**
- * Generates a human-readable description for a var based on its name and file
+ * Gets context hint for a HIGH confidence var
+ * Returns null if any gate fails:
+ *   Gate 1: Must be HIGH confidence (checked by caller)
+ *   Gate 2: Var name matches a known semantic domain
+ *   Gate 3: File path supports the domain
  */
-function generateVarDescription(varName, file) {
+function getHint(varName, filePath) {
+  // Guard: return null if varName or filePath is undefined/null/not a string
+  if (!varName || !filePath || typeof varName !== 'string' || typeof filePath !== 'string') {
+    return null;
+  }
+
   const lowerName = varName.toLowerCase();
-  const lowerFile = file.toLowerCase();
+  const lowerPath = filePath.toLowerCase();
 
-  // Check var name patterns
-  for (const [pattern, description] of Object.entries(VAR_DESCRIPTION_PATTERNS)) {
-    if (lowerName.includes(pattern)) {
-      return `likely required for ${description}`;
+  for (const [namePattern, pathPattern, hint] of SEMANTIC_DOMAINS) {
+    // Gate 2: Check if var name matches domain
+    if (!lowerName.includes(namePattern)) {
+      continue;
     }
+
+    // Gate 3: Check if file path supports domain
+    if (pathPattern !== null && !lowerPath.includes(pathPattern)) {
+      continue;
+    }
+
+    // All gates passed
+    return hint;
   }
 
-  // Check file path patterns
-  for (const [pattern, description] of Object.entries(VAR_DESCRIPTION_PATTERNS)) {
-    if (lowerFile.includes(pattern)) {
-      return `used in ${file.split('/').pop()} — likely required for ${description}`;
-    }
-  }
-
-  // Default description
-  return `used in ${file.split('/').pop()}`;
+  // No domain matched
+  return null;
 }
 
 /**
@@ -35218,117 +35307,220 @@ function emitGitHubAnnotations(result) {
 
 /**
  * Generates PR comment markdown with clean, trust-earning format
+ * Returns object with sections for intelligent truncation
  */
 function generatePRComment(result) {
-  const lines = [];
+  const sections = {};
   const config = result.config || {};
 
-  // One-line summary
-  if (result.missingFromTemplate.length === 0 && result.orphanedInTemplate.length === 0) {
-    lines.push('## ✅ No env drift detected\n');
-    lines.push('All environment variables are properly documented.\n');
+  // Guard: ensure arrays exist with defaults
+  const missingFromTemplate = result.missingFromTemplate || [];
+  const orphanedInTemplate = result.orphanedInTemplate || [];
+
+  // One-line summary (CRITICAL - always include)
+  const missingCount = missingFromTemplate.length;
+  if (missingCount === 0 && orphanedInTemplate.length === 0) {
+    sections.summary = '✅ Canary Config found no env drift\n';
+  } else if (missingCount > 0) {
+    sections.summary = `⚠️ Canary Config found ${missingCount} env var${missingCount === 1 ? '' : 's'} used in code but missing from .env.example\n`;
   } else {
-    const missingCount = result.missingFromTemplate.length;
-    if (missingCount > 0) {
-      lines.push(`## ⚠️ ${missingCount} var${missingCount === 1 ? '' : 's'} missing from .env.example\n`);
-    } else {
-      lines.push('## ✅ No missing environment variables\n');
-    }
+    sections.summary = '✅ Canary Config found no missing environment variables\n';
   }
 
   // Group by confidence level
-  const highConfidence = result.missingFromTemplate.filter(v => v.confidence === 'HIGH');
-  const mediumConfidence = result.missingFromTemplate.filter(v => v.confidence === 'MEDIUM');
-  const lowConfidence = result.missingFromTemplate.filter(v => v.confidence === 'LOW');
+  const highConfidence = missingFromTemplate.filter(v => v.confidence === 'HIGH');
+  const mediumConfidence = missingFromTemplate.filter(v => v.confidence === 'MEDIUM');
+  const lowConfidence = missingFromTemplate.filter(v => v.confidence === 'LOW');
 
-  // HIGH confidence vars
+  // HIGH confidence vars (HIGH priority - keep if possible)
   if (highConfidence.length > 0) {
-    lines.push('**HIGH**\n');
+    const highLines = [];
+    highLines.push('**HIGH confidence**\n');
     for (const item of highConfidence) {
+      // Guard: ensure refs array exists and has at least one element
+      if (!item.refs || item.refs.length === 0) {
+        continue;
+      }
+
       const firstRef = item.refs[0];
-      lines.push(`\`${item.name}\` — ${firstRef.file}:${firstRef.line}`);
-    }
-    lines.push('');
-  }
+      // Guard: ensure firstRef has required properties
+      if (!firstRef || !firstRef.file || firstRef.line === undefined) {
+        continue;
+      }
 
-  // MEDIUM confidence vars
-  if (mediumConfidence.length > 0) {
-    lines.push('**MEDIUM**\n');
-    for (const item of mediumConfidence) {
-      const firstRef = item.refs[0];
-      lines.push(`\`${item.name}\` — ${firstRef.file}:${firstRef.line}`);
-    }
-    lines.push('');
-  }
+      highLines.push(`- ${item.name}`);
+      highLines.push(`  \`${firstRef.file}:${firstRef.line}\``);
 
-  // LOW confidence vars (collapsed)
-  if (lowConfidence.length > 0) {
-    lines.push('<details>');
-    lines.push('<summary>Low-confidence detections (verify before adding)</summary>\n');
-    for (const item of lowConfidence) {
-      const firstRef = item.refs[0];
-      const description = generateVarDescription(item.name, firstRef.file);
-      lines.push(`- **\`${item.name}\`** — ${description}`);
-      lines.push(`  - Found in: \`${firstRef.file}:${firstRef.line}\``);
-    }
-    lines.push('</details>\n');
-  }
-
-  // Copy-paste fix block
-  if (result.missingFromTemplate.length > 0) {
-    lines.push('### To fix: Add to .env.example\n');
-    lines.push('```env');
-    // Only show HIGH and MEDIUM confidence vars in copy-paste block
-    const varsToAdd = [...highConfidence, ...mediumConfidence];
-    for (const item of varsToAdd) {
-      lines.push(`${item.name}=`);
-    }
-    lines.push('```\n');
-  }
-
-  // manual_vars section (if config has them)
-  if (config.manual_vars && config.manual_vars.length > 0) {
-    lines.push('<details>');
-    lines.push('<summary>Acknowledged dynamic vars (manual_vars)</summary>\n');
-    lines.push('These vars are set at runtime and excluded from checks:\n');
-    for (const manualVar of config.manual_vars) {
-      const name = typeof manualVar === 'object' ? manualVar.name : manualVar;
-      const description = typeof manualVar === 'object' && manualVar.description ? manualVar.description : '';
-      if (description) {
-        lines.push(`- **\`${name}\`** — ${description}`);
-      } else {
-        lines.push(`- **\`${name}\`**`);
+      // Add context hint if all 3 gates pass
+      const hint = getHint(item.name, firstRef.file);
+      if (hint) {
+        highLines.push(`  ${hint}`);
       }
     }
-    lines.push('</details>\n');
+    highLines.push('');
+    sections.high = highLines.join('\n');
   }
 
-  // Orphaned vars (only if > 0)
-  if (result.orphanedInTemplate.length > 0) {
-    lines.push('<details>');
-    lines.push('<summary>Orphaned variables in .env.example</summary>\n');
-    lines.push(`These are declared in \`.env.example\` but not found in code. Safe to remove if intentional:\n`);
-    lines.push(`\`${result.orphanedInTemplate.join('`, `')}\``);
-    lines.push('</details>\n');
-  }
+  // MEDIUM confidence vars (HIGH priority - keep if possible)
+  if (mediumConfidence.length > 0) {
+    const medLines = [];
+    medLines.push('**MEDIUM confidence**\n');
+    for (const item of mediumConfidence) {
+      // Guard: ensure refs array exists and has at least one element
+      if (!item.refs || item.refs.length === 0) {
+        continue;
+      }
 
-  // Dynamic refs (if any)
-  if (result.dynamicRefs.length > 0) {
-    lines.push('<details>');
-    lines.push(`<summary>⚠️ ${result.dynamicRefs.length} dynamic env var reference(s) detected</summary>\n`);
-    lines.push('Dynamic references cannot be statically analyzed. Consider adding them to `manual_vars` in `.canary.yml`:\n');
-    const uniqueFiles = [...new Set(result.dynamicRefs.map(r => r.file))].slice(0, 10);
-    for (const file of uniqueFiles) {
-      lines.push(`- \`${file}\``);
+      const firstRef = item.refs[0];
+      // Guard: ensure firstRef has required properties
+      if (!firstRef || !firstRef.file || firstRef.line === undefined) {
+        continue;
+      }
+
+      medLines.push(`- ${item.name}`);
+      medLines.push(`  \`${firstRef.file}:${firstRef.line}\``);
     }
-    lines.push('</details>\n');
+    medLines.push('');
+    sections.medium = medLines.join('\n');
   }
 
-  // Footer
-  lines.push('---');
-  lines.push('_[Canary Config](https://canaryconfig.dev) by [Patchwork](https://github.com/patchwork-eng) · [Difflog](https://difflog.io) · [AutoPR](https://autopr.dev) · [Fragile](https://usefragile.dev)_');
+  // Copy-paste fix block — only HIGH + MEDIUM (CRITICAL - always include if HIGH/MEDIUM exist)
+  const varsToAdd = [...highConfidence, ...mediumConfidence];
+  if (varsToAdd.length > 0) {
+    const copyPasteLines = [];
+    copyPasteLines.push('Suggested update to .env.example:\n');
+    copyPasteLines.push('```env');
+    for (const item of varsToAdd) {
+      // Guard: ensure item.name exists and is valid
+      if (item.name && String(item.name).trim()) {
+        copyPasteLines.push(`${String(item.name)}=`);
+      }
+    }
+    copyPasteLines.push('```\n');
+    sections.copyPaste = copyPasteLines.join('\n');
+  }
 
-  return lines.join('\n');
+  // LOW confidence vars (LOW priority - can truncate)
+  if (lowConfidence.length > 0) {
+    const lowLines = [];
+    lowLines.push('<details>');
+    lowLines.push('<summary>LOW confidence</summary>\n');
+    for (const item of lowConfidence) {
+      // Guard: ensure refs array exists and has at least one element
+      if (!item.refs || item.refs.length === 0) {
+        continue;
+      }
+
+      const firstRef = item.refs[0];
+      // Guard: ensure firstRef has required properties
+      if (!firstRef || !firstRef.file || firstRef.line === undefined) {
+        continue;
+      }
+
+      const isDynamic = item.isDynamic || false;
+      lowLines.push(`- ${item.name}`);
+      lowLines.push(`  \`${firstRef.file}:${firstRef.line}\``);
+      if (isDynamic) {
+        lowLines.push(`  dynamic or indirect reference; review recommended`);
+      }
+    }
+    lowLines.push('</details>\n');
+    sections.low = lowLines.join('\n');
+  }
+
+  // manual_vars section (MEDIUM priority)
+  if (config.manual_vars && config.manual_vars.length > 0) {
+    const manualLines = [];
+    manualLines.push('<details>');
+    manualLines.push('<summary>Manual / runtime vars</summary>\n');
+    for (const manualVar of config.manual_vars) {
+      const name = typeof manualVar === 'object' ? manualVar.name : manualVar;
+      manualLines.push(`- ${name}`);
+    }
+    manualLines.push('\nDeclared in .canary.yml via manual_vars');
+    manualLines.push('</details>\n');
+    sections.manualVars = manualLines.join('\n');
+  }
+
+  // Footer (CRITICAL - always include)
+  sections.footer = '---\n_[Canary Config](https://canaryconfig.dev)_';
+
+  // Assemble full comment
+  const fullComment = [
+    sections.summary,
+    sections.high,
+    sections.medium,
+    sections.copyPaste,
+    sections.low,
+    sections.manualVars,
+    sections.footer,
+  ].filter(Boolean).join('\n');
+
+  return fullComment;
+}
+
+/**
+ * Intelligently truncates PR comment to fit GitHub's character limit
+ * Preserves critical sections (summary, HIGH/MEDIUM vars, copy-paste) and removes low-priority content
+ */
+function truncatePRComment(commentBody, maxLength = 65536) {
+  if (commentBody.length <= maxLength) {
+    return commentBody;
+  }
+
+  // Parse comment into sections by detecting markdown boundaries
+  const criticalSections = [];
+  const optionalSections = [];
+
+  // Extract summary (first line starting with emoji)
+  const summaryMatch = commentBody.match(/^[⚠️✅][^\n]*\n/);
+  if (summaryMatch) {
+    criticalSections.push(summaryMatch[0]);
+  }
+
+  // Extract HIGH section
+  const highMatch = commentBody.match(/\*\*HIGH confidence\*\*\n([\s\S]*?)(?=\n\*\*|Suggested update|<details>|---)/);
+  if (highMatch) {
+    criticalSections.push(`**HIGH confidence**\n${highMatch[1]}`);
+  }
+
+  // Extract MEDIUM section
+  const mediumMatch = commentBody.match(/\*\*MEDIUM confidence\*\*\n([\s\S]*?)(?=\n<details>|Suggested update|---)/);
+  if (mediumMatch) {
+    criticalSections.push(`**MEDIUM confidence**\n${mediumMatch[1]}`);
+  }
+
+  // Extract copy-paste block (critical for user action)
+  const copyPasteMatch = commentBody.match(/Suggested update to \.env\.example:\n\n```env\n[\s\S]*?```\n/);
+  if (copyPasteMatch) {
+    criticalSections.push(copyPasteMatch[0]);
+  }
+
+  // Extract footer
+  const footerMatch = commentBody.match(/---\n_\[Canary Config\][\s\S]*$/);
+  if (footerMatch) {
+    criticalSections.push(footerMatch[0]);
+  }
+
+  // Build truncated comment with critical sections only
+  const truncatedBody = criticalSections.join('\n');
+
+  // Add truncation notice
+  const truncatedSections = [];
+  if (commentBody.includes('LOW confidence')) truncatedSections.push('LOW confidence vars');
+  if (commentBody.includes('Manual / runtime vars')) truncatedSections.push('manual/runtime vars');
+
+  const truncationNotice = `\n\n---\n⚠️ **Output truncated** — comment exceeded GitHub's 65k character limit.\n\nRemoved sections: ${truncatedSections.join(', ')}. All HIGH and MEDIUM confidence vars are shown above.\n`;
+
+  const finalBody = truncatedBody + truncationNotice;
+
+  // If still over limit, truncate copy-paste block
+  if (finalBody.length > maxLength) {
+    const withoutCopyPaste = criticalSections.filter(s => !s.includes('```env')).join('\n');
+    return withoutCopyPaste + '\n\n---\n⚠️ **Output severely truncated** — see action logs for full output.\n';
+  }
+
+  return finalBody;
 }
 
 /**
@@ -35340,6 +35532,14 @@ async function postPRComment(githubToken, commentBody, updateExisting) {
     return;
   }
 
+  // Detect unsubstituted GitHub Actions variable syntax (e.g., ${{ secrets.GITHUB_TOKEN }})
+  if (githubToken.includes('${{')) {
+    console.warn('⚠️  GitHub token appears to be an unsubstituted GitHub Actions variable.');
+    console.warn('The literal string was passed instead of the secret value.');
+    console.warn('Skipping PR comment to avoid authentication errors.');
+    return;
+  }
+
   const context = github.context;
 
   // Only post on pull_request events
@@ -35348,21 +35548,25 @@ async function postPRComment(githubToken, commentBody, updateExisting) {
     return;
   }
 
+  // GitHub has a 65,536 character limit on comments
+  const MAX_COMMENT_LENGTH = 65536;
+  commentBody = truncatePRComment(commentBody, MAX_COMMENT_LENGTH);
+
   const octokit = github.getOctokit(githubToken);
   const { owner, repo } = context.repo;
   const pullNumber = context.payload.pull_request.number;
 
   try {
     if (updateExisting) {
-      // Try to find existing comment
-      const { data: comments } = await octokit.rest.issues.listComments({
+      // Try to find existing comment (paginate to handle >30 comments)
+      const comments = await octokit.paginate(octokit.rest.issues.listComments, {
         owner,
         repo,
         issue_number: pullNumber,
       });
 
       const existingComment = comments.find(
-        comment => comment.user.type === 'Bot' && comment.body.includes('🐦 Canary Config')
+        comment => comment.user.type === 'Bot' && comment.body.includes('Canary Config')
       );
 
       if (existingComment) {
@@ -35456,10 +35660,12 @@ module.exports = {
   formatJsonOutput,
   emitGitHubAnnotations,
   generatePRComment,
+  truncatePRComment,
   postPRComment,
   writeJobSummary,
   handleOutput,
 };
+
 
 
 /***/ }),
@@ -35543,6 +35749,44 @@ const BUILT_IN_PLATFORM_VARS = [
   'TMPDIR',
   'TMP',
   'TEMP',
+  // Additional bash/POSIX special variables
+  'EUID',
+  'UID',
+  'PPID',
+  'BASHPID',
+  'GROUPS',
+  'SHLVL',
+  'FUNCNAME',
+  'LINENO',
+  'RANDOM',
+  'SECONDS',
+  'PIPESTATUS',
+  'DIRSTACK',
+  'HISTFILE',
+  'HISTSIZE',
+  'HISTFILESIZE',
+  'REPLY',
+  'OPTIND',
+  'OPTARG',
+  'LOGNAME',
+  'MAIL',
+  'MAILPATH',
+  'MANPATH',
+  'EDITOR',
+  'VISUAL',
+  'PAGER',
+  'DISPLAY',
+  'XAUTHORITY',
+  'SSH_AUTH_SOCK',
+  'SSH_AGENT_PID',
+  'SUDO_USER',
+  'SUDO_UID',
+  'SUDO_GID',
+  'DBUS_SESSION_BUS_ADDRESS',
+  'XDG_RUNTIME_DIR',
+  'XDG_SESSION_ID',
+  'XDG_DATA_DIRS',
+  'XDG_CONFIG_DIRS',
 ];
 
 // Prefix patterns for client-side bundler vars
@@ -35650,21 +35894,37 @@ function isIgnored(filePath, ignorePatterns, scanTestFiles) {
   return false;
 }
 
-function walkDirectory(dir, ignorePatterns, scanTestFiles, results = []) {
+function walkDirectory(dir, ignorePatterns, scanTestFiles, rootDir, results = [], visited = new Set()) {
   if (!fs.existsSync(dir)) {
     return results;
   }
+
+  // Protect against circular symlinks by tracking visited real paths
+  let realPath;
+  try {
+    realPath = fs.realpathSync(dir);
+  } catch (error) {
+    // Skip directories we can't resolve (permission issues, broken symlinks, etc.)
+    return results;
+  }
+
+  if (visited.has(realPath)) {
+    // Already visited this directory (circular symlink or duplicate path)
+    return results;
+  }
+  visited.add(realPath);
 
   const entries = fs.readdirSync(dir, { withFileTypes: true });
 
   for (const entry of entries) {
     const fullPath = path.join(dir, entry.name);
-    const relativePath = fullPath.replace(/\\/g, '/'); // Normalize for Windows
+    // Use rootDir-relative path for ignore pattern matching (normalise Windows seps)
+    const relativePath = path.relative(rootDir, fullPath).replace(/\\/g, '/');
 
     if (entry.isDirectory()) {
       // Check if directory should be ignored
       if (!isIgnored(relativePath + '/', ignorePatterns, scanTestFiles)) {
-        walkDirectory(fullPath, ignorePatterns, scanTestFiles, results);
+        walkDirectory(fullPath, ignorePatterns, scanTestFiles, rootDir, results, visited);
       }
     } else if (entry.isFile()) {
       // Check if file should be ignored
@@ -35693,7 +35953,7 @@ function scanSourceFiles(rootDir, sourceDirs, ignorePatterns, scanTestFiles) {
 
   for (const dir of dirList) {
     const fullDir = path.join(rootDir, dir);
-    const files = walkDirectory(fullDir, ignorePatterns, scanTestFiles);
+    const files = walkDirectory(fullDir, ignorePatterns, scanTestFiles, rootDir);
 
     for (const fileInfo of files) {
       scannedFiles++;
@@ -35708,7 +35968,8 @@ function scanSourceFiles(rootDir, sourceDirs, ignorePatterns, scanTestFiles) {
           continue;
         }
 
-        const content = fs.readFileSync(fileInfo.path, 'utf-8');
+        // Strip UTF-8 BOM if present — preserves detection on line 1 of BOM-encoded files.
+        const content = fs.readFileSync(fileInfo.path, 'utf-8').replace(/^\uFEFF/, '');
         const { vars, dynamicRefs: fileDynamicRefs } = extractVarsFromContent(
           content,
           fileInfo.language
@@ -35773,7 +36034,9 @@ function parseTemplateFile(filePath) {
     return vars;
   }
 
-  const content = fs.readFileSync(filePath, 'utf-8');
+  // Strip UTF-8 BOM if present (U+FEFF) — Node.js preserves it when reading 'utf-8',
+  // which would corrupt the first line and silently miss the first variable.
+  const content = fs.readFileSync(filePath, 'utf-8').replace(/^\uFEFF/, '');
   const lines = content.split('\n');
 
   for (const line of lines) {
@@ -35798,8 +36061,8 @@ function parseTemplateFile(filePath) {
       processedLine = processedLine.substring(7).trim();
     }
 
-    // Match KEY=value or KEY= or just KEY
-    const match = processedLine.match(/^([A-Z_][A-Z0-9_]*)(?:=.*)?$/i);
+    // Match KEY=value or KEY= or just KEY (allow spaces before =)
+    const match = processedLine.match(/^([A-Z_][A-Z0-9_]*)\s*(?:=.*)?$/i);
     if (match) {
       vars.add(match[1].toUpperCase());
     }

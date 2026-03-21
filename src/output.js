@@ -107,6 +107,11 @@ const SEMANTIC_DOMAINS = [
  *   Gate 3: File path supports the domain
  */
 function getHint(varName, filePath) {
+  // Guard: return null if varName or filePath is undefined/null/not a string
+  if (!varName || !filePath || typeof varName !== 'string' || typeof filePath !== 'string') {
+    return null;
+  }
+
   const lowerName = varName.toLowerCase();
   const lowerPath = filePath.toLowerCase();
 
@@ -237,9 +242,13 @@ function generatePRComment(result) {
   const sections = {};
   const config = result.config || {};
 
+  // Guard: ensure arrays exist with defaults
+  const missingFromTemplate = result.missingFromTemplate || [];
+  const orphanedInTemplate = result.orphanedInTemplate || [];
+
   // One-line summary (CRITICAL - always include)
-  const missingCount = result.missingFromTemplate.length;
-  if (missingCount === 0 && result.orphanedInTemplate.length === 0) {
+  const missingCount = missingFromTemplate.length;
+  if (missingCount === 0 && orphanedInTemplate.length === 0) {
     sections.summary = '✅ Canary Config found no env drift\n';
   } else if (missingCount > 0) {
     sections.summary = `⚠️ Canary Config found ${missingCount} env var${missingCount === 1 ? '' : 's'} used in code but missing from .env.example\n`;
@@ -248,16 +257,26 @@ function generatePRComment(result) {
   }
 
   // Group by confidence level
-  const highConfidence = result.missingFromTemplate.filter(v => v.confidence === 'HIGH');
-  const mediumConfidence = result.missingFromTemplate.filter(v => v.confidence === 'MEDIUM');
-  const lowConfidence = result.missingFromTemplate.filter(v => v.confidence === 'LOW');
+  const highConfidence = missingFromTemplate.filter(v => v.confidence === 'HIGH');
+  const mediumConfidence = missingFromTemplate.filter(v => v.confidence === 'MEDIUM');
+  const lowConfidence = missingFromTemplate.filter(v => v.confidence === 'LOW');
 
   // HIGH confidence vars (HIGH priority - keep if possible)
   if (highConfidence.length > 0) {
     const highLines = [];
     highLines.push('**HIGH confidence**\n');
     for (const item of highConfidence) {
+      // Guard: ensure refs array exists and has at least one element
+      if (!item.refs || item.refs.length === 0) {
+        continue;
+      }
+
       const firstRef = item.refs[0];
+      // Guard: ensure firstRef has required properties
+      if (!firstRef || !firstRef.file || firstRef.line === undefined) {
+        continue;
+      }
+
       highLines.push(`- ${item.name}`);
       highLines.push(`  \`${firstRef.file}:${firstRef.line}\``);
 
@@ -276,7 +295,17 @@ function generatePRComment(result) {
     const medLines = [];
     medLines.push('**MEDIUM confidence**\n');
     for (const item of mediumConfidence) {
+      // Guard: ensure refs array exists and has at least one element
+      if (!item.refs || item.refs.length === 0) {
+        continue;
+      }
+
       const firstRef = item.refs[0];
+      // Guard: ensure firstRef has required properties
+      if (!firstRef || !firstRef.file || firstRef.line === undefined) {
+        continue;
+      }
+
       medLines.push(`- ${item.name}`);
       medLines.push(`  \`${firstRef.file}:${firstRef.line}\``);
     }
@@ -291,7 +320,10 @@ function generatePRComment(result) {
     copyPasteLines.push('Suggested update to .env.example:\n');
     copyPasteLines.push('```env');
     for (const item of varsToAdd) {
-      copyPasteLines.push(`${item.name}=`);
+      // Guard: ensure item.name exists and is valid
+      if (item.name && String(item.name).trim()) {
+        copyPasteLines.push(`${String(item.name)}=`);
+      }
     }
     copyPasteLines.push('```\n');
     sections.copyPaste = copyPasteLines.join('\n');
@@ -303,7 +335,17 @@ function generatePRComment(result) {
     lowLines.push('<details>');
     lowLines.push('<summary>LOW confidence</summary>\n');
     for (const item of lowConfidence) {
+      // Guard: ensure refs array exists and has at least one element
+      if (!item.refs || item.refs.length === 0) {
+        continue;
+      }
+
       const firstRef = item.refs[0];
+      // Guard: ensure firstRef has required properties
+      if (!firstRef || !firstRef.file || firstRef.line === undefined) {
+        continue;
+      }
+
       const isDynamic = item.isDynamic || false;
       lowLines.push(`- ${item.name}`);
       lowLines.push(`  \`${firstRef.file}:${firstRef.line}\``);

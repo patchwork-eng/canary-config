@@ -1,0 +1,92 @@
+You are conducting audit pass 5 of the Canary Config GitHub Action. 343 tests currently passing across 11 suites.
+
+Read ALL source files in src/ and ALL test files in test/ before starting.
+
+Recent changes since last audit:
+- Removed "used in" prefix — location line is now just backtick-wrapped path
+- Summary line: "found N env vars used in code but missing from .env.example"
+- Footer simplified to just "_[Canary Config](https://canaryconfig.dev)_"
+- 3-gate hint system added (HIGH only, known pattern, path context)
+
+## WHITE-BOX AUDIT
+
+### New changes to verify
+1. Location line format: `src/webhooks/stripe.ts:42` — is it backtick-wrapped in the actual output? Verify the exact string produced for HIGH, MEDIUM, and LOW sections.
+
+2. Footer truncation guard: the truncation logic searches for the footer pattern to preserve it. Does the regex still match the simplified footer `_[Canary Config](https://canaryconfig.dev)_`?
+
+3. Hint system edge cases:
+   - What if firstRef.file is undefined or null? Does getHint crash?
+   - What if item.name is undefined? Does getHint crash?
+   - What if the hint lookup returns a string longer than 40 chars? Is it actually truncated?
+   - Does the hint appear on the CORRECT line (after the path line, not before)?
+
+4. generatePRComment input validation:
+   - What if result.missingFromTemplate is undefined?
+   - What if result.missingFromTemplate is an empty array vs undefined?
+   - What if a missing var has refs: [] (empty refs array)? Does firstRef crash?
+
+5. The copy-paste block uses item.name directly. Verify: are names guaranteed to be uppercase-only strings? Or could a dynamic ref sneak through with a non-string name?
+
+6. Manual vars section: if manual_vars in config is non-empty but none of the missing vars match manual_vars, does the acknowledged section still render? (it should NOT)
+
+7. Does the action handle the case where GITHUB_ACTIONS env var is not set (local dev run)? Does it try to post a PR comment and fail?
+
+## BLACK-BOX TESTS — 40 new tests in test/audit5.test.js
+
+### PR comment output correctness (15 tests)
+1. HIGH var location line contains backtick-wrapped path (not "used in")
+2. MEDIUM var location line contains backtick-wrapped path
+3. LOW var location line contains backtick-wrapped path
+4. Footer is exactly "_[Canary Config](https://canaryconfig.dev)_" — nothing else
+5. Footer present in every non-empty output
+6. Summary: 1 missing var says "1 env var" (singular) not "1 env vars"
+7. Summary: 2 missing vars says "2 env vars" (plural)
+8. Copy-paste block contains HIGH var name with = suffix
+9. Copy-paste block does NOT contain LOW var name
+10. Copy-paste block uses ```env fence (not ```sh or ```)
+11. HIGH hint appears after path line (not before)
+12. HIGH hint does not appear for MEDIUM confidence vars
+13. HIGH hint does not appear when path check fails (e.g. test file)
+14. Clean output: "✅ Canary Config found no env drift" — verify exact wording
+15. Output with only orphaned vars: summary is ✅ not ⚠️
+
+### Hint system (10 tests)
+16. STRIPE_WEBHOOK_SECRET + src/webhooks/stripe.ts → "Stripe webhook verification"
+17. STRIPE_KEY + test/utils.ts → no hint (test path fails gate 3)
+18. DATABASE_URL + any path → "Database connection"
+19. OPENAI_API_KEY + any path → "AI API key"
+20. REDIS_URL + src/session/store.ts → "Redis session/cache"
+21. REDIS_URL + src/queue/worker.ts → "Redis queue"
+22. MY_RANDOM_VAR + any path → no hint
+23. SENDGRID_API_KEY + src/mail/sender.ts → "Email service"
+24. SENTRY_DSN + any path → "Sentry error tracking"
+25. MEDIUM confidence var with known pattern → no hint (gate 1 fails)
+
+### Input validation (5 tests)
+26. result.missingFromTemplate = [] → clean output, no crash
+27. result.missingFromTemplate = undefined → graceful error or empty result
+28. result with var that has refs: [] → no crash (no firstRef)
+29. result.orphanedInTemplate = undefined → graceful fallback
+30. result.manualVars = undefined → no acknowledged section, no crash
+
+### Edge cases from recent changes (10 tests)
+31. Truncation preserves simplified footer (not old full footer)
+32. Truncation removes LOW section first, not HIGH
+33. Comment over 65k chars gets truncation notice
+34. Comment under 65k chars does not get truncation notice
+35. update_existing_comment=true: searches for "Canary Config" not old emoji string
+36. 0 missing, 0 orphaned, 0 manual_vars → exactly one line of output + footer
+37. Only manual_vars (no missing, no orphaned) → clean summary + acknowledged section
+38. MEDIUM var with 2+ refs still gets no hint
+39. LOW var with dynamic=true gets "dynamic or indirect reference; review recommended"
+40. LOW var with dynamic=false (rare LOW) gets just path, no dynamic message
+
+## FIXES
+
+For every issue found severity CRITICAL/HIGH: fix in source, add test.
+Run npm test. All 343+ must pass.
+
+Commit: git add -A && git commit -m "fix: audit pass 5 — [summary]"
+
+Print: issues by severity, fixes applied, final test count.
