@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Terms of Service — Canary Config</title>
+  <meta name="description" content="Terms of Service for Canary Config, the GitHub Action that catches .env drift before prod does.">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0d1117;
+      --bg-2:      #161b22;
+      --border:    #30363d;
+      --text:      #c9d1d9;
+      --text-muted:#8b949e;
+      --accent:    #f5a623;
+      --accent-light: #fbbf24;
+      --radius:    8px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--accent-light); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* -- Nav -- */
+    nav {
+      border-bottom: 1px solid var(--border);
+      padding: 16px 0;
+      position: sticky;
+      top: 0;
+      background: rgba(13,17,23,0.92);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+    }
+    nav .inner {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo {
+      font-family: "SF Mono", "Fira Code", "Cascadia Code", Consolas, monospace;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--accent-light);
+      letter-spacing: -0.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+    }
+    .logo:hover { text-decoration: none; }
+    nav .spacer { flex: 1; }
+    nav .nav-links a {
+      color: var(--text-muted);
+      font-size: 14px;
+      transition: color 0.15s;
+    }
+    nav .nav-links a:hover { color: var(--text); text-decoration: none; }
+
+    /* -- Content -- */
+    .content {
+      padding: 80px 0;
+    }
+    .content h1 {
+      font-size: 32px;
+      font-weight: 800;
+      color: #e6edf3;
+      letter-spacing: -0.5px;
+      margin-bottom: 8px;
+    }
+    .content .updated {
+      font-size: 14px;
+      color: var(--text-muted);
+      margin-bottom: 40px;
+    }
+    .content h2 {
+      font-size: 20px;
+      font-weight: 700;
+      color: #e6edf3;
+      margin-top: 40px;
+      margin-bottom: 16px;
+    }
+    .content p {
+      margin-bottom: 16px;
+      color: var(--text-muted);
+    }
+    .content ul {
+      margin-bottom: 16px;
+      padding-left: 24px;
+      color: var(--text-muted);
+    }
+    .content li {
+      margin-bottom: 8px;
+    }
+
+    /* -- Footer -- */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 40px 0;
+      text-align: center;
+    }
+    .footer-links {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 24px;
+      margin-bottom: 16px;
+    }
+    .footer-links a {
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+    .footer-links a:hover { color: var(--text); }
+    .footer-copy {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+<!-- Nav -->
+<nav>
+  <div class="inner">
+    <a href="/" class="logo">🐦 Canary Config</a>
+    <div class="spacer"></div>
+    <div class="nav-links">
+      <a href="/">Back to home</a>
+    </div>
+  </div>
+</nav>
+
+<!-- Content -->
+<main class="content">
+  <div class="container">
+    <h1>Terms of Service</h1>
+    <p class="updated">Last updated: March 2026</p>
+
+    <h2>1. Acceptance of Terms</h2>
+    <p>By using Canary Config ("the Service"), you agree to these Terms of Service. If you do not agree, do not use the Service.</p>
+
+    <h2>2. Description of Service</h2>
+    <p>Canary Config is a GitHub Action that analyzes your codebase to detect environment variables referenced in source code that are not documented in <code style="font-family:monospace;font-size:0.9em;">.env.example</code> or other config template files. The Service posts a comment on pull requests when env var drift is detected.</p>
+
+    <h2>3. Your Responsibilities</h2>
+    <ul>
+      <li>You are responsible for ensuring you have the right to analyze the code in your repositories.</li>
+      <li>You must provide a valid GitHub token with appropriate permissions for PR comment functionality.</li>
+      <li>You must not use the Service for any unlawful purpose.</li>
+      <li>You are responsible for any costs incurred through your GitHub Actions usage (runner minutes, etc.).</li>
+    </ul>
+
+    <h2>4. Privacy and Data</h2>
+    <p>Canary Config analyzes your source code and config files locally within your GitHub Actions runner. No source code is transmitted to our servers. The only external call made by the Service is posting a PR comment via the GitHub API using your provided GitHub token. We do not store, collect, or have access to your code, env vars, or secrets.</p>
+
+    <h2>5. License Keys</h2>
+    <p>License keys are required for private repositories. License keys are non-transferable and tied to the purchasing account. Refunds are available within 14 days of purchase if you have not used the Service with a private repository. License key validation sends only the key itself to our validation server — no code or repository information is included.</p>
+
+    <h2>6. Disclaimer of Warranties</h2>
+    <p>The Service is provided "as is" without warranty of any kind. We do not guarantee that the env var detection will catch every instance of config drift, be accurate in all cases, or be free of false positives or false negatives. The Service is a best-effort static analysis tool and should not be relied upon as the sole mechanism for ensuring config completeness.</p>
+
+    <h2>7. Limitation of Liability</h2>
+    <p>In no event shall Canary Config or patchwork-sh be liable for any indirect, incidental, special, or consequential damages arising out of or in connection with your use of the Service, including but not limited to deployment failures, data loss, or production incidents — even if you were advised of the possibility of such damages.</p>
+
+    <h2>8. Changes to Terms</h2>
+    <p>We may update these Terms from time to time. Continued use of the Service after changes constitutes acceptance of the new Terms. We will update the "Last updated" date above when changes are made.</p>
+
+    <h2>9. Governing Law</h2>
+    <p>These Terms are governed by the laws of the jurisdiction in which patchwork-sh operates, without regard to conflict of law principles.</p>
+
+    <h2>10. Contact</h2>
+    <p>For questions about these Terms, contact us at <a href="mailto:canary@difflog.io">canary@difflog.io</a>.</p>
+  </div>
+</main>
+
+<!-- Footer -->
+<footer>
+  <div class="container">
+    <div class="footer-links">
+      <a href="/">Home</a>
+      <a href="terms.html">Terms</a>
+      <a href="privacy.html">Privacy</a>
+    </div>
+    <p class="footer-copy">canaryconfig.dev &mdash; Made by <a href="https://github.com/patchwork-sh">patchwork-sh</a></p>
+    <p style="margin-top:12px;font-size:12px;color:var(--text-muted);">
+      Part of the patchwork suite:
+      <a href="https://difflog.io" style="color:#3fb950;text-decoration:none;font-weight:500;">Difflog</a> &middot;
+      <a href="https://autopr.dev" style="color:#58a6ff;text-decoration:none;font-weight:500;">AutoPR</a> &middot;
+      <a href="https://usefragile.dev" style="color:#f0883e;text-decoration:none;font-weight:500;">Fragile</a> &middot;
+      <a href="https://canaryconfig.dev" style="color:#f5a623;text-decoration:none;font-weight:500;">Canary Config</a>
+    </p>
+  </div>
+</footer>
+
+</body>
+</html>

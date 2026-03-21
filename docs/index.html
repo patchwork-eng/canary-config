@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Canary Config — Your .env.example is lying. This catches it before prod does.</title>
+  <meta name="description" content="Canary Config is a GitHub Action that detects when env vars referenced in your code aren't documented in .env.example — before a deploy or new dev setup fails silently.">
+  <link rel="canonical" href="https://canaryconfig.dev/">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0d1117;
+      --bg-2:      #161b22;
+      --bg-3:      #21262d;
+      --border:    #30363d;
+      --text:      #c9d1d9;
+      --text-muted:#8b949e;
+      --accent:    #f5a623;
+      --accent-2:  #d4911e;
+      --accent-light: #fbbf24;
+      --code-bg:   #0d1117;
+      --radius:    8px;
+      --red:       #f85149;
+      --green:     #3fb950;
+      --yellow:    #f5a623;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--accent-light); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    section { padding: 80px 0; }
+    section + section { border-top: 1px solid var(--border); }
+
+    /* -- Nav -- */
+    nav {
+      border-bottom: 1px solid var(--border);
+      padding: 16px 0;
+      position: sticky;
+      top: 0;
+      background: rgba(13,17,23,0.92);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+    }
+    nav .inner {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo {
+      font-family: "SF Mono", "Fira Code", "Cascadia Code", Consolas, monospace;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--accent-light);
+      letter-spacing: -0.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+    }
+    .logo:hover { text-decoration: none; }
+    .logo-icon {
+      font-size: 18px;
+      line-height: 1;
+    }
+    nav .spacer { flex: 1; }
+    nav .nav-links { display: flex; gap: 24px; align-items: center; }
+    nav .nav-links a {
+      color: var(--text-muted);
+      font-size: 14px;
+      transition: color 0.15s;
+    }
+    nav .nav-links a:hover { color: var(--text); text-decoration: none; }
+    nav .nav-cta {
+      background: var(--accent);
+      color: #0d1117;
+      font-weight: 600;
+      font-size: 14px;
+      padding: 8px 16px;
+      border-radius: var(--radius);
+      transition: background 0.15s;
+    }
+    nav .nav-cta:hover { background: var(--accent-2); text-decoration: none; color: #0d1117; }
+
+    /* -- Hero -- */
+    .hero {
+      padding: 100px 0 80px;
+      text-align: center;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(245, 166, 35, 0.1);
+      border: 1px solid rgba(245, 166, 35, 0.3);
+      border-radius: 20px;
+      padding: 4px 14px;
+      font-size: 13px;
+      color: var(--accent-light);
+      margin-bottom: 32px;
+      font-family: "SF Mono", "Fira Code", Consolas, monospace;
+    }
+    .hero h1 {
+      font-size: clamp(28px, 5vw, 52px);
+      font-weight: 800;
+      letter-spacing: -1.5px;
+      line-height: 1.1;
+      margin-bottom: 24px;
+      color: #e6edf3;
+    }
+    .hero h1 em {
+      font-style: normal;
+      color: var(--accent-light);
+    }
+    .hero p {
+      font-size: clamp(16px, 2.5vw, 20px);
+      color: var(--text-muted);
+      max-width: 620px;
+      margin: 0 auto 40px;
+      line-height: 1.7;
+    }
+
+    .btn {
+      display: inline-block;
+      background: var(--accent);
+      color: #0d1117;
+      font-weight: 700;
+      font-size: 16px;
+      padding: 14px 28px;
+      border-radius: var(--radius);
+      transition: background 0.15s, transform 0.1s;
+    }
+    .btn:hover { background: var(--accent-2); text-decoration: none; transform: translateY(-1px); color: #0d1117; }
+
+    /* -- Code blocks -- */
+    .code-wrap {
+      position: relative;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-top: 32px;
+      overflow: hidden;
+      text-align: left;
+    }
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-3);
+    }
+    .code-header span {
+      font-family: "SF Mono", "Fira Code", Consolas, monospace;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .copy-btn {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text-muted);
+      font-size: 12px;
+      padding: 4px 10px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .copy-btn:hover { background: var(--bg-3); color: var(--text); }
+    pre {
+      padding: 24px;
+      overflow-x: auto;
+      font-family: "SF Mono", "Fira Code", "Cascadia Code", Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.7;
+      color: var(--text);
+    }
+    .kw  { color: var(--accent-light); }
+    .str { color: #a5d6ff; }
+    .cmt { color: var(--text-muted); }
+    .var { color: #e6edf3; font-weight: 600; }
+    .missing { color: var(--red); }
+    .ok   { color: var(--green); }
+
+    /* -- How it works -- */
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 24px;
+      margin-top: 48px;
+    }
+    .step {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 24px;
+    }
+    .step-num {
+      font-family: "SF Mono", "Fira Code", Consolas, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+    }
+    .step h3 {
+      font-size: 17px;
+      font-weight: 700;
+      color: #e6edf3;
+      margin-bottom: 8px;
+    }
+    .step p {
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    /* -- Section headings -- */
+    .section-label {
+      font-family: "SF Mono", "Fira Code", Consolas, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      margin-bottom: 12px;
+    }
+    h2 {
+      font-size: clamp(22px, 3vw, 32px);
+      font-weight: 800;
+      color: #e6edf3;
+      letter-spacing: -0.5px;
+      margin-bottom: 16px;
+    }
+    .section-desc {
+      font-size: 17px;
+      color: var(--text-muted);
+      max-width: 600px;
+      line-height: 1.7;
+    }
+
+    /* -- PR Comment output -- */
+    .pr-comment {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-top: 48px;
+      overflow: hidden;
+    }
+    .pr-comment-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-3);
+    }
+    .pr-comment-header .avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(245, 166, 35, 0.2);
+      border: 1px solid rgba(245, 166, 35, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .pr-comment-header .meta {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .pr-comment-header .meta strong {
+      color: var(--accent-light);
+      font-weight: 600;
+    }
+    .pr-comment-body {
+      padding: 20px 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .pr-comment-body h3 {
+      font-size: 16px;
+      font-weight: 700;
+      color: #e6edf3;
+      margin-bottom: 12px;
+    }
+    .pr-comment-body p {
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+    .pr-comment-body p strong {
+      color: var(--accent-light);
+    }
+    .env-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 16px;
+      font-size: 13px;
+    }
+    .env-table th {
+      text-align: left;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-muted);
+      font-weight: 600;
+      background: var(--bg-3);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .env-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+    }
+    .env-table tr:last-child td { border-bottom: none; }
+    .env-table .var-name {
+      font-family: "SF Mono", "Fira Code", Consolas, monospace;
+      color: var(--red);
+      font-weight: 600;
+    }
+    .env-table .file-ref {
+      font-family: "SF Mono", "Fira Code", Consolas, monospace;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+    .env-table .line-num {
+      font-family: "SF Mono", "Fira Code", Consolas, monospace;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+    .pr-fix-box {
+      background: rgba(245, 166, 35, 0.06);
+      border: 1px solid rgba(245, 166, 35, 0.2);
+      border-radius: 6px;
+      padding: 12px 16px;
+      margin-top: 12px;
+      font-family: "SF Mono", "Fira Code", Consolas, monospace;
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.7;
+    }
+    .pr-fix-box .fix-label {
+      font-weight: 700;
+      color: var(--accent-light);
+      margin-bottom: 6px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      font-size: 13px;
+    }
+    .pr-canary-footer {
+      border-top: 1px solid var(--border);
+      padding: 10px 16px;
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: right;
+    }
+    .pr-canary-footer a { color: var(--accent); font-size: 12px; }
+
+    /* -- Pricing -- */
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 24px;
+      margin-top: 48px;
+    }
+    .plan {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px 28px;
+      display: flex;
+      flex-direction: column;
+    }
+    .plan.featured {
+      border-color: var(--accent);
+      position: relative;
+    }
+    .plan-badge {
+      position: absolute;
+      top: -12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--accent);
+      color: #0d1117;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 20px;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+    .plan-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+    }
+    .plan-price {
+      font-size: 36px;
+      font-weight: 800;
+      color: #e6edf3;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+    .plan-price span {
+      font-size: 16px;
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+    .plan-desc {
+      font-size: 14px;
+      color: var(--text-muted);
+      margin-bottom: 24px;
+      line-height: 1.5;
+    }
+    .plan-features {
+      list-style: none;
+      flex: 1;
+      margin-bottom: 28px;
+    }
+    .plan-features li {
+      font-size: 14px;
+      color: var(--text);
+      padding: 6px 0;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .plan-features li::before {
+      content: '\2713';
+      color: var(--accent-light);
+      font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .plan-cta {
+      display: block;
+      text-align: center;
+      background: var(--accent);
+      color: #0d1117;
+      font-weight: 700;
+      font-size: 15px;
+      padding: 12px;
+      border-radius: var(--radius);
+      transition: background 0.15s;
+    }
+    .plan-cta:hover { background: var(--accent-2); text-decoration: none; color: #0d1117; }
+    .plan-cta.secondary {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .plan-cta.secondary:hover { background: var(--bg-3); color: var(--text); }
+
+    /* -- BYOK -- */
+    .byok-box {
+      margin-top: 48px;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 24px;
+      font-size: 15px;
+      color: var(--text-muted);
+      line-height: 1.7;
+    }
+    .byok-box strong { color: #e6edf3; }
+
+    /* -- Suite -- */
+    .suite-section {
+      background: var(--bg-2);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 48px 0;
+    }
+    .suite-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 20px;
+      margin-top: 32px;
+    }
+    .suite-item {
+      padding: 20px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      transition: border-color 0.15s;
+    }
+    .suite-item:hover { border-color: var(--text-muted); }
+    .suite-item .suite-name {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: #e6edf3;
+    }
+    .suite-item .suite-tagline {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin-bottom: 10px;
+    }
+    .suite-item a {
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .suite-item.current {
+      border-color: var(--accent);
+    }
+    .suite-item.current .suite-name { color: var(--accent-light); }
+
+    /* -- Footer -- */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 40px 0;
+      text-align: center;
+    }
+    .footer-links {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 24px;
+      margin-bottom: 16px;
+    }
+    .footer-links a {
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+    .footer-links a:hover { color: var(--text); }
+    .footer-copy {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 600px) {
+      nav .nav-links { gap: 16px; }
+      nav .nav-cta { display: none; }
+      .steps { grid-template-columns: 1fr; }
+      .pricing-grid { grid-template-columns: 1fr; }
+      .suite-grid { grid-template-columns: 1fr 1fr; }
+      .env-table { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Nav -->
+<nav>
+  <div class="inner">
+    <a href="/" class="logo">
+      <span class="logo-icon">🐦</span>
+      <span>Canary Config</span>
+    </a>
+    <div class="spacer"></div>
+    <div class="nav-links">
+      <a href="#how-it-works">How it works</a>
+      <a href="#pricing">Pricing</a>
+      <a href="https://github.com/patchwork-sh/canary-config">GitHub</a>
+      <a href="https://github.com/marketplace/actions/canary-config" class="nav-cta">View on Marketplace</a>
+    </div>
+  </div>
+</nav>
+
+<!-- Hero -->
+<section class="hero">
+  <div class="container">
+    <div class="hero-badge">🐦 GitHub Action</div>
+    <h1>Your <em>.env.example</em> is lying.<br>This catches it before prod does.</h1>
+    <p>Canary Config detects when env vars referenced in your code aren't documented in <code style="font-family:monospace;font-size:0.9em;background:rgba(255,255,255,0.08);padding:2px 6px;border-radius:4px;">.env.example</code> — before a deploy or new dev setup fails silently.</p>
+    <a href="#install" class="btn">Add to your repo</a>
+
+    <!-- Hero: PR comment preview -->
+    <div class="pr-comment" style="max-width:700px;margin:52px auto 0;">
+      <div class="pr-comment-header">
+        <div class="avatar">🐦</div>
+        <div class="meta"><strong>canary-config</strong> bot commented on this PR</div>
+      </div>
+      <div class="pr-comment-body">
+        <h3>🐦 Canary Config</h3>
+        <p><strong>2 env vars missing from <code style="font-family:monospace;font-size:0.9em;">.env.example</code></strong></p>
+        <table class="env-table">
+          <thead>
+            <tr>
+              <th>Variable</th>
+              <th>First seen in</th>
+              <th>Line</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="var-name">STRIPE_WEBHOOK_SECRET</span></td>
+              <td><span class="file-ref">src/webhooks/stripe.ts</span></td>
+              <td><span class="line-num">42</span></td>
+            </tr>
+            <tr>
+              <td><span class="var-name">REDIS_TLS_URL</span></td>
+              <td><span class="file-ref">lib/cache.ts</span></td>
+              <td><span class="line-num">17</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <p style="font-size:13px;color:var(--text-muted);">These vars are referenced in the code but not documented in <code style="font-family:monospace;font-size:0.9em;">.env.example</code>. Deployments and new developer setups will fail silently without them.</p>
+        <div class="pr-fix-box">
+          <div class="fix-label">To fix: add them to <code>.env.example</code></div>
+STRIPE_WEBHOOK_SECRET=whsec_your_webhook_secret_here
+REDIS_TLS_URL=rediss://localhost:6379
+        </div>
+      </div>
+      <div class="pr-canary-footer">
+        <a href="https://canaryconfig.dev">Canary Config</a> by Patchwork
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- How it works -->
+<section id="how-it-works">
+  <div class="container">
+    <p class="section-label">How it works</p>
+    <h2>Static analysis. Zero runtime. Instant feedback.</h2>
+    <p class="section-desc">Runs on every PR. Compares what your code references against what's documented in <code style="font-family:monospace;font-size:0.9em;">.env.example</code>. Fails the check if there's a gap.</p>
+    <div class="steps">
+      <div class="step">
+        <p class="step-num">Step 01</p>
+        <h3>Scans your source files</h3>
+        <p>Finds every <code style="font-family:monospace;font-size:0.9em;">process.env.X</code>, <code style="font-family:monospace;font-size:0.9em;">os.environ['X']</code>, <code style="font-family:monospace;font-size:0.9em;">os.Getenv("X")</code> across JS, TS, Python, Go, Ruby, PHP, Rust, and more.</p>
+      </div>
+      <div class="step">
+        <p class="step-num">Step 02</p>
+        <h3>Diffs against .env.example</h3>
+        <p>Pure set math. Vars in code but not in <code style="font-family:monospace;font-size:0.9em;">.env.example</code> = drift. Surfaced immediately, before the PR lands.</p>
+      </div>
+      <div class="step">
+        <p class="step-num">Step 03</p>
+        <h3>Posts a PR comment</h3>
+        <p>Exactly which vars are missing, exactly where they appear in the code, and exactly what to add. One comment, updated on every push.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- The output -->
+<section id="output">
+  <div class="container">
+    <p class="section-label">The output</p>
+    <h2>A PR comment that tells you exactly what's missing.</h2>
+    <p class="section-desc">Not a CI failure with a cryptic exit code. A clear table: which vars, which files, which lines — and how to fix it.</p>
+
+    <div class="pr-comment">
+      <div class="pr-comment-header">
+        <div class="avatar">🐦</div>
+        <div class="meta"><strong>canary-config</strong> bot &middot; just now</div>
+      </div>
+      <div class="pr-comment-body">
+        <h3>🐦 Canary Config</h3>
+        <p><strong>2 env vars missing from <code style="font-family:monospace;font-size:0.9em;">.env.example</code></strong></p>
+        <table class="env-table">
+          <thead>
+            <tr>
+              <th>Variable</th>
+              <th>First seen in</th>
+              <th>Line</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="var-name">STRIPE_WEBHOOK_SECRET</span></td>
+              <td><span class="file-ref">src/webhooks/stripe.ts</span></td>
+              <td><span class="line-num">42</span></td>
+            </tr>
+            <tr>
+              <td><span class="var-name">REDIS_TLS_URL</span></td>
+              <td><span class="file-ref">lib/cache.ts</span></td>
+              <td><span class="line-num">17</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <p style="font-size:13px;color:var(--text-muted);">These vars are referenced in the code but not documented in <code style="font-family:monospace;font-size:0.9em;">.env.example</code>. Deployments and new developer setups will fail silently without them.</p>
+        <div class="pr-fix-box">
+          <div class="fix-label">To fix: add them to <code>.env.example</code></div>
+STRIPE_WEBHOOK_SECRET=whsec_your_webhook_secret_here
+REDIS_TLS_URL=rediss://localhost:6379
+        </div>
+        <details style="margin-top:16px;">
+          <summary style="cursor:pointer;font-size:13px;color:var(--text-muted);">⚠️ 3 vars in <code style="font-family:monospace;font-size:0.9em;">.env.example</code> not found in codebase (advisory)</summary>
+          <p style="margin-top:8px;font-size:13px;color:var(--text-muted);padding-left:16px;"><code style="font-family:monospace;font-size:0.9em;">LEGACY_API_KEY</code>, <code style="font-family:monospace;font-size:0.9em;">OLD_WEBHOOK_URL</code>, <code style="font-family:monospace;font-size:0.9em;">DEPRECATED_DB_HOST</code> — may be safe to remove from <code style="font-family:monospace;font-size:0.9em;">.env.example</code>. Advisory only, does not fail the check.</p>
+        </details>
+      </div>
+      <div class="pr-canary-footer">
+        <a href="https://canaryconfig.dev">Canary Config</a> by Patchwork
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Quick start / Install -->
+<section id="install">
+  <div class="container">
+    <p class="section-label">Quick start</p>
+    <h2>One step. No setup.</h2>
+    <p class="section-desc">Add one step to your PR workflow. No API keys, no config required to get started. Canary Config runs entirely inside your GitHub Actions runner.</p>
+
+    <div class="code-wrap">
+      <div class="code-header">
+        <span>.github/workflows/canary.yml</span>
+        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+      </div>
+      <pre id="yaml-block"><span class="kw">name</span>: <span class="str">Canary Config</span>
+<span class="kw">on</span>:
+  <span class="kw">pull_request</span>:
+
+<span class="kw">jobs</span>:
+  <span class="kw">canary</span>:
+    <span class="kw">runs-on</span>: <span class="str">ubuntu-latest</span>
+    <span class="kw">steps</span>:
+      - <span class="kw">uses</span>: <span class="str">actions/checkout@v4</span>
+
+      - <span class="kw">uses</span>: <span class="str">patchwork-sh/canary-config@v1</span>
+        <span class="kw">with</span>:
+          <span class="kw">github_token</span>: <span class="str">${{ secrets.GITHUB_TOKEN }}</span>
+          <span class="cmt"># license_key: ${{ secrets.CANARY_LICENSE_KEY }}  # Required for private repos</span></pre>
+    </div>
+
+    <p style="margin-top:20px;font-size:14px;color:var(--text-muted);">
+      That's it. On every PR, Canary Config will scan your code, diff it against <code style="font-family:monospace;font-size:12px;background:var(--bg-2);padding:2px 6px;border-radius:4px;">.env.example</code>, and post a comment if anything's missing. <code style="font-family:monospace;font-size:12px;background:var(--bg-2);padding:2px 6px;border-radius:4px;">GITHUB_TOKEN</code> is automatically available in every workflow — no secrets to configure for public repos.
+    </p>
+
+    <div style="margin-top:32px;">
+      <p class="section-label" style="margin-bottom:12px;">Advanced usage</p>
+      <div class="code-wrap">
+        <div class="code-header">
+          <span>.github/workflows/canary-advanced.yml</span>
+        </div>
+        <pre><span class="kw">uses</span>: <span class="str">patchwork-sh/canary-config@v1</span>
+<span class="kw">with</span>:
+  <span class="kw">github_token</span>: <span class="str">${{ secrets.GITHUB_TOKEN }}</span>
+  <span class="kw">template_files</span>: <span class="str">'.env.example,.env.staging.example'</span>
+  <span class="kw">source_dirs</span>: <span class="str">'src,lib,api'</span>
+  <span class="kw">ignore_paths</span>: <span class="str">'src/legacy'</span>
+  <span class="kw">scan_test_files</span>: <span class="str">'false'</span>
+  <span class="kw">output_format</span>: <span class="str">'github-annotations'</span>
+  <span class="kw">report_path</span>: <span class="str">'canary-report.json'</span></pre>
+      </div>
+    </div>
+
+    <div style="margin-top:32px;">
+      <p class="section-label" style="margin-bottom:12px;">Optional: .canary.yml for suppressions</p>
+      <div class="code-wrap">
+        <div class="code-header">
+          <span>.canary.yml</span>
+        </div>
+        <pre><span class="cmt"># Vars with fallback behavior — allowed to be undocumented</span>
+<span class="kw">optional_vars</span>:
+  - <span class="str">PORT</span>
+  - <span class="str">DEBUG</span>
+
+<span class="cmt"># Completely suppress from both checks</span>
+<span class="kw">ignore_vars</span>:
+  - <span class="str">LEGACY_API_KEY</span>
+
+<span class="cmt"># Paths to skip during source scanning</span>
+<span class="kw">ignore_paths</span>:
+  - <span class="str">src/legacy</span>
+  - <span class="str">lib/deprecated</span></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Language support -->
+<section id="languages">
+  <div class="container">
+    <p class="section-label">Language support</p>
+    <h2>Every language your team uses.</h2>
+    <p class="section-desc">Canary Config scans all major runtimes and frameworks out of the box. No configuration needed for standard patterns.</p>
+    <div class="steps" style="margin-top:32px;">
+      <div class="step">
+        <p class="step-num">JS / TS</p>
+        <h3>Node &amp; Browser</h3>
+        <p><code style="font-family:monospace;font-size:0.85em;">process.env.X</code><br><code style="font-family:monospace;font-size:0.85em;">import.meta.env.X</code><br><span style="font-size:13px;color:var(--text-muted);">Vite, Next.js, CRA patterns</span></p>
+      </div>
+      <div class="step">
+        <p class="step-num">Python</p>
+        <h3>Django, FastAPI, Flask</h3>
+        <p><code style="font-family:monospace;font-size:0.85em;">os.environ['X']</code><br><code style="font-family:monospace;font-size:0.85em;">os.getenv('X')</code></p>
+      </div>
+      <div class="step">
+        <p class="step-num">Go</p>
+        <h3>Standard + Viper</h3>
+        <p><code style="font-family:monospace;font-size:0.85em;">os.Getenv("X")</code><br><code style="font-family:monospace;font-size:0.85em;">os.LookupEnv("X")</code><br><code style="font-family:monospace;font-size:0.85em;">viper.Get("x")</code></p>
+      </div>
+      <div class="step">
+        <p class="step-num">More</p>
+        <h3>Ruby, PHP, Java, Rust</h3>
+        <p><code style="font-family:monospace;font-size:0.85em;">ENV['X']</code> · <code style="font-family:monospace;font-size:0.85em;">getenv('X')</code><br><code style="font-family:monospace;font-size:0.85em;">System.getenv("X")</code><br><code style="font-family:monospace;font-size:0.85em;">env::var("X")</code></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Pricing -->
+<section id="pricing">
+  <div class="container">
+    <p class="section-label">Pricing</p>
+    <h2>Start free. Upgrade for private repos.</h2>
+    <p class="section-desc">Public repos are always free. Private repo support requires a license key.</p>
+
+    <div class="pricing-grid">
+      <!-- Free -->
+      <div class="plan">
+        <p class="plan-name">Free</p>
+        <p class="plan-price">$0</p>
+        <p class="plan-desc">For open source and public repos</p>
+        <ul class="plan-features">
+          <li>Unlimited public repos</li>
+          <li>Full PR comment output</li>
+          <li>GitHub Actions annotations</li>
+          <li>JSON report artifact</li>
+          <li>Unlimited runs</li>
+        </ul>
+        <a href="#install" class="plan-cta secondary">Install now</a>
+      </div>
+
+      <!-- Indie -->
+      <div class="plan featured">
+        <span class="plan-badge">Most popular</span>
+        <p class="plan-name">Indie</p>
+        <p class="plan-price">$9<span>/mo</span></p>
+        <p class="plan-desc">For solo devs with private repos</p>
+        <ul class="plan-features">
+          <li>Private repos</li>
+          <li>Everything in Free</li>
+          <li>License key via email</li>
+          <li>Cancel anytime</li>
+        </ul>
+        <a href="mailto:canary@difflog.io?subject=Canary%20Config%20Indie" class="plan-cta">Get Indie</a>
+      </div>
+
+      <!-- Teams -->
+      <div class="plan">
+        <p class="plan-name">Teams</p>
+        <p class="plan-price">$29<span>/mo</span></p>
+        <p class="plan-desc">For organizations</p>
+        <ul class="plan-features">
+          <li>Everything in Indie</li>
+          <li>Up to 10 repos</li>
+          <li>Org-wide license key</li>
+          <li>Cancel anytime</li>
+        </ul>
+        <a href="mailto:canary@difflog.io?subject=Canary%20Config%20Teams" class="plan-cta">Get Teams</a>
+      </div>
+    </div>
+
+    <p style="text-align:center;margin-top:32px;font-size:14px;color:var(--text-muted);">
+      Questions? Email <a href="mailto:canary@difflog.io">canary@difflog.io</a>
+    </p>
+  </div>
+</section>
+
+<!-- BYOK -->
+<section id="byok">
+  <div class="container">
+    <p class="section-label">No external services</p>
+    <h2>Your runner. Your code. Nothing leaves.</h2>
+    <p class="section-desc">Canary Config is pure static analysis. No LLMs, no external APIs, no source code sent anywhere.</p>
+
+    <div class="byok-box">
+      <strong>How it works:</strong> All scanning happens inside your GitHub Actions runner. The only external call Canary Config makes is posting a PR comment via the GitHub API — using <strong>your</strong> <code style="font-family:monospace;font-size:0.9em;">GITHUB_TOKEN</code>, which GitHub provides automatically to every workflow. We never see your code, your env vars, or your secrets. License key validation sends only the key itself — nothing else.
+    </div>
+
+    <div style="margin-top:24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;">
+      <div style="background:var(--bg-2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;">
+        <div style="font-size:20px;margin-bottom:8px;">🔒</div>
+        <div style="font-size:14px;font-weight:700;color:#e6edf3;margin-bottom:4px;">Zero code exfiltration</div>
+        <div style="font-size:13px;color:var(--text-muted);">Source code never leaves your runner environment.</div>
+      </div>
+      <div style="background:var(--bg-2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;">
+        <div style="font-size:20px;margin-bottom:8px;">⚡</div>
+        <div style="font-size:14px;font-weight:700;color:#e6edf3;margin-bottom:4px;">Sub-second scans</div>
+        <div style="font-size:13px;color:var(--text-muted);">Pure set operations. Most repos scan in under 500ms.</div>
+      </div>
+      <div style="background:var(--bg-2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;">
+        <div style="font-size:20px;margin-bottom:8px;">🚫</div>
+        <div style="font-size:14px;font-weight:700;color:#e6edf3;margin-bottom:4px;">No API keys needed</div>
+        <div style="font-size:13px;color:var(--text-muted);">No OpenAI, no external service keys. Just <code style="font-family:monospace;font-size:0.85em;">GITHUB_TOKEN</code>.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Patchwork suite -->
+<section class="suite-section">
+  <div class="container">
+    <p class="section-label">Part of the patchwork suite</p>
+    <p style="font-size:17px;color:var(--text-muted);max-width:500px;line-height:1.6;">Small, sharp GitHub Actions that plug gaps in your dev workflow. No dashboards. No lock-in. Just things that run in CI and get out of the way.</p>
+    <div class="suite-grid">
+      <div class="suite-item">
+        <div class="suite-name" style="color:#3fb950;">Difflog</div>
+        <div class="suite-tagline">Reads your git commits when you ship and writes a changelog automatically.</div>
+        <a href="https://difflog.io" style="color:#3fb950;">difflog.io &rarr;</a>
+      </div>
+      <div class="suite-item">
+        <div class="suite-name" style="color:#58a6ff;">AutoPR</div>
+        <div class="suite-tagline">Reads your diff when a PR opens and writes the description for you.</div>
+        <a href="https://autopr.dev" style="color:#58a6ff;">autopr.dev &rarr;</a>
+      </div>
+      <div class="suite-item">
+        <div class="suite-name" style="color:#f0883e;">Fragile</div>
+        <div class="suite-tagline">Finds the load-bearing, dangerous files in your codebase before you touch them.</div>
+        <a href="https://usefragile.dev" style="color:#f0883e;">usefragile.dev &rarr;</a>
+      </div>
+      <div class="suite-item current">
+        <div class="suite-name">🐦 Canary Config</div>
+        <div class="suite-tagline">Catches .env drift before a deploy or new dev setup fails silently.</div>
+        <a href="https://canaryconfig.dev" style="color:var(--accent);">canaryconfig.dev</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer>
+  <div class="container">
+    <div class="footer-links">
+      <a href="https://github.com/patchwork-sh/canary-config">GitHub</a>
+      <a href="https://github.com/marketplace/actions/canary-config">Marketplace</a>
+      <a href="terms.html">Terms</a>
+      <a href="privacy.html">Privacy</a>
+      <a href="mailto:canary@difflog.io">Contact</a>
+    </div>
+    <p class="footer-copy">canaryconfig.dev &mdash; Made by <a href="https://github.com/patchwork-sh">patchwork-sh</a></p>
+    <p style="margin-top:12px;font-size:12px;color:var(--text-muted);">
+      Part of the patchwork suite:
+      <a href="https://difflog.io" style="color:#3fb950;text-decoration:none;font-weight:500;">Difflog</a> &middot;
+      <a href="https://autopr.dev" style="color:#58a6ff;text-decoration:none;font-weight:500;">AutoPR</a> &middot;
+      <a href="https://usefragile.dev" style="color:#f0883e;text-decoration:none;font-weight:500;">Fragile</a> &middot;
+      <a href="https://canaryconfig.dev" style="color:#f5a623;text-decoration:none;font-weight:500;">Canary Config</a>
+    </p>
+  </div>
+</footer>
+
+<script>
+  const rawYaml = `name: Canary Config
+on:
+  pull_request:
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: patchwork-sh/canary-config@v1
+        with:
+          github_token: \${{ secrets.GITHUB_TOKEN }}
+          # license_key: \${{ secrets.CANARY_LICENSE_KEY }}  # Required for private repos`;
+
+  function copyCode(btn) {
+    navigator.clipboard.writeText(rawYaml).then(() => {
+      btn.textContent = 'Copied!';
+      setTimeout(() => btn.textContent = 'Copy', 2000);
+    });
+  }
+</script>
+
+</body>
+</html>

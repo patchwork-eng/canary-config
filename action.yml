@@ -1,0 +1,103 @@
+name: 'Canary Config'
+description: 'Detects env var drift between .env.example and codebase'
+author: 'Patchwork'
+
+inputs:
+  template_files:
+    description: >
+      Glob pattern(s) for config template files, comma-separated.
+      Default discovers .env.example, .env.sample, .env.template in repo root.
+    required: false
+    default: '.env.example,.env.sample,.env.template'
+
+  source_dirs:
+    description: >
+      Comma-separated list of directories to scan for env var references.
+      Relative to repo root.
+    required: false
+    default: '.'
+
+  ignore_paths:
+    description: >
+      Comma-separated glob patterns to exclude from source scanning.
+      Added to the built-in ignore list (node_modules, .git, dist, build, vendor).
+    required: false
+    default: ''
+
+  scan_test_files:
+    description: >
+      Whether to include test files in the source scan.
+      When false (default), vars used only in tests won't trigger missing-var errors.
+    required: false
+    default: 'false'
+
+  fail_on_orphaned:
+    description: >
+      Whether to fail (exit 1) when .env.example has vars not found in the codebase.
+      Default is false — orphaned vars are advisory only.
+    required: false
+    default: 'false'
+
+  config_file:
+    description: >
+      Path to .canary.yml config file, relative to repo root.
+    required: false
+    default: '.canary.yml'
+
+  output_format:
+    description: >
+      Output format. One of: text, json, github-annotations.
+      'github-annotations' emits workflow commands for inline PR file annotations.
+    required: false
+    default: 'text'
+
+  report_path:
+    description: >
+      If set, write a JSON report to this path (relative to repo root).
+      Useful for uploading as a workflow artifact.
+    required: false
+    default: ''
+
+  github_token:
+    description: >
+      GitHub token for posting PR comments. If not set, no PR comment is posted.
+      Pass secrets.GITHUB_TOKEN.
+    required: false
+    default: ''
+
+  comment_on_pr:
+    description: >
+      Whether to post a PR comment when running on pull_request events.
+      Requires github_token to be set.
+    required: false
+    default: 'true'
+
+  update_existing_comment:
+    description: >
+      When true, updates an existing Canary Config PR comment instead of posting a new one.
+      Reduces comment spam on multiple pushes to the same PR.
+    required: false
+    default: 'true'
+
+  mode:
+    description: >
+      Run mode. 'check' (default) performs standard validation.
+      'baseline' generates .canary.yml with legacy_vars for existing drift (first-run helper).
+    required: false
+    default: 'check'
+
+outputs:
+  missing_count:
+    description: 'Number of env vars used in code but missing from template files'
+  orphaned_count:
+    description: 'Number of env vars declared in template files but not found in code'
+  status:
+    description: '"pass", "fail", or "warn"'
+
+runs:
+  using: 'node20'
+  main: 'dist/index.js'
+
+branding:
+  icon: 'alert-triangle'
+  color: 'yellow'
