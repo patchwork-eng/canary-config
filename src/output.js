@@ -3,62 +3,130 @@ const core = require('@actions/core');
 const github = require('@actions/github');
 
 /**
- * Pattern-based heuristic descriptions for common env vars
+ * Known semantic domains for context hints
+ * Each entry: [namePattern, pathPattern, hintText]
+ * namePattern: substring to find in var name (case-insensitive)
+ * pathPattern: substring to find in file path (case-insensitive), null = any path
+ * hintText: short label (max 40 chars, no period)
  */
-const VAR_DESCRIPTION_PATTERNS = {
-  stripe: 'payment processing',
-  db: 'database connection',
-  database: 'database connection',
-  postgres: 'PostgreSQL database',
-  mysql: 'MySQL database',
-  mongo: 'MongoDB connection',
-  redis: 'cache/session store',
-  auth: 'authentication',
-  jwt: 'authentication token',
-  token: 'authentication',
-  secret: 'secret key',
-  api_key: 'API authentication',
-  apikey: 'API authentication',
-  key: 'API key',
-  webhook: 'webhook integration',
-  slack: 'Slack integration',
-  email: 'email service',
-  smtp: 'email delivery',
-  sendgrid: 'email delivery',
-  twilio: 'SMS/phone service',
-  s3: 'file storage',
-  bucket: 'cloud storage',
-  aws: 'AWS service',
-  gcp: 'Google Cloud service',
-  azure: 'Azure service',
-  sentry: 'error tracking',
-  log: 'logging service',
-  analytics: 'analytics tracking',
-};
+const SEMANTIC_DOMAINS = [
+  // Stripe (most specific first)
+  ['stripe', 'webhook', 'Stripe webhook verification'],
+  ['stripe', 'payment', 'Stripe payment processing'],
+  ['stripe', 'checkout', 'Stripe payment processing'],
+  ['stripe', 'price', 'Stripe payment processing'],
+  ['stripe', 'product', 'Stripe payment processing'],
+  ['stripe', null, 'Stripe API'],
+
+  // AWS (most specific first)
+  ['aws_access', 's3', 'AWS S3 access'],
+  ['aws_secret', 's3', 'AWS S3 access'],
+  ['aws_access', 'upload', 'AWS S3 access'],
+  ['aws_secret', 'upload', 'AWS S3 access'],
+  ['aws_access', 'storage', 'AWS S3 access'],
+  ['aws_secret', 'storage', 'AWS S3 access'],
+  ['aws_access', null, 'AWS credentials'],
+  ['aws_secret', null, 'AWS credentials'],
+
+  // Database
+  ['database_url', null, 'Database connection'],
+  ['db_url', null, 'Database connection'],
+  ['postgres', null, 'Database connection'],
+  ['mysql', null, 'Database connection'],
+  ['mongo', null, 'Database connection'],
+
+  // Redis (most specific first)
+  ['redis', 'session', 'Redis session/cache'],
+  ['redis', 'cache', 'Redis session/cache'],
+  ['redis', 'queue', 'Redis queue'],
+  ['redis', 'worker', 'Redis queue'],
+  ['redis', 'job', 'Redis queue'],
+  ['redis', null, 'Redis connection'],
+
+  // JWT
+  ['jwt', 'auth', 'JWT signing key'],
+  ['jwt_secret', 'auth', 'JWT signing key'],
+  ['jwt', 'middleware', 'JWT signing key'],
+  ['jwt_secret', 'middleware', 'JWT signing key'],
+  ['jwt', 'token', 'JWT signing key'],
+  ['jwt_secret', 'token', 'JWT signing key'],
+
+  // Auth0
+  ['auth0', null, 'Auth0 integration'],
+
+  // Email services
+  ['sendgrid', 'mail', 'Email service'],
+  ['mailgun', 'mail', 'Email service'],
+  ['ses', 'mail', 'Email service'],
+  ['smtp', 'mail', 'Email service'],
+  ['sendgrid', 'email', 'Email service'],
+  ['mailgun', 'email', 'Email service'],
+  ['ses', 'email', 'Email service'],
+  ['smtp', 'email', 'Email service'],
+  ['sendgrid', 'notify', 'Email service'],
+  ['mailgun', 'notify', 'Email service'],
+  ['ses', 'notify', 'Email service'],
+  ['smtp', 'notify', 'Email service'],
+
+  // Twilio (most specific first)
+  ['twilio', 'sms', 'Twilio SMS'],
+  ['twilio', 'phone', 'Twilio SMS'],
+  ['twilio', 'message', 'Twilio SMS'],
+  ['twilio', null, 'Twilio API'],
+
+  // AI
+  ['openai', null, 'AI API key'],
+  ['anthropic', null, 'AI API key'],
+
+  // GitHub
+  ['github_token', null, 'GitHub API access'],
+  ['gh_token', null, 'GitHub API access'],
+
+  // Monitoring
+  ['sentry', null, 'Sentry error tracking'],
+  ['datadog', null, 'Datadog monitoring'],
+
+  // Other services
+  ['cloudflare', null, 'Cloudflare API'],
+  ['algolia', null, 'Algolia search'],
+  ['pusher', null, 'Pusher realtime'],
+  ['firebase', null, 'Firebase integration'],
+
+  // Google (most specific first)
+  ['google', 'oauth', 'Google OAuth'],
+  ['google', 'client', 'Google OAuth'],
+  ['google', 'credential', 'Google OAuth'],
+  ['google', 'api', 'Google API'],
+];
 
 /**
- * Generates a human-readable description for a var based on its name and file
+ * Gets context hint for a HIGH confidence var
+ * Returns null if any gate fails:
+ *   Gate 1: Must be HIGH confidence (checked by caller)
+ *   Gate 2: Var name matches a known semantic domain
+ *   Gate 3: File path supports the domain
  */
-function generateVarDescription(varName, file) {
+function getHint(varName, filePath) {
   const lowerName = varName.toLowerCase();
-  const lowerFile = file.toLowerCase();
+  const lowerPath = filePath.toLowerCase();
 
-  // Check var name patterns
-  for (const [pattern, description] of Object.entries(VAR_DESCRIPTION_PATTERNS)) {
-    if (lowerName.includes(pattern)) {
-      return `likely required for ${description}`;
+  for (const [namePattern, pathPattern, hint] of SEMANTIC_DOMAINS) {
+    // Gate 2: Check if var name matches domain
+    if (!lowerName.includes(namePattern)) {
+      continue;
     }
+
+    // Gate 3: Check if file path supports domain
+    if (pathPattern !== null && !lowerPath.includes(pathPattern)) {
+      continue;
+    }
+
+    // All gates passed
+    return hint;
   }
 
-  // Check file path patterns
-  for (const [pattern, description] of Object.entries(VAR_DESCRIPTION_PATTERNS)) {
-    if (lowerFile.includes(pattern)) {
-      return `used in ${file.split('/').pop()} — likely required for ${description}`;
-    }
-  }
-
-  // Default description
-  return `used in ${file.split('/').pop()}`;
+  // No domain matched
+  return null;
 }
 
 /**
@@ -196,6 +264,12 @@ function generatePRComment(result) {
     for (const item of highConfidence) {
       const firstRef = item.refs[0];
       highLines.push(`\`${item.name}\` — ${firstRef.file}:${firstRef.line}`);
+
+      // Add context hint if all 3 gates pass
+      const hint = getHint(item.name, firstRef.file);
+      if (hint) {
+        highLines.push(`  ${hint}`);
+      }
     }
     highLines.push('');
     sections.high = highLines.join('\n');
@@ -233,9 +307,7 @@ function generatePRComment(result) {
     lowLines.push('<summary>Low-confidence detections (verify before adding)</summary>\n');
     for (const item of lowConfidence) {
       const firstRef = item.refs[0];
-      const description = generateVarDescription(item.name, firstRef.file);
-      lowLines.push(`- **\`${item.name}\`** — ${description}`);
-      lowLines.push(`  - Found in: \`${firstRef.file}:${firstRef.line}\``);
+      lowLines.push(`- **\`${item.name}\`** — ${firstRef.file}:${firstRef.line}`);
     }
     lowLines.push('</details>\n');
     sections.low = lowLines.join('\n');
