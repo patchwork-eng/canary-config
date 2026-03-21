@@ -136,8 +136,8 @@ describe('output.js', () => {
       expect(comment).toContain('2 vars missing');
       expect(comment).toContain('DATABASE_URL');
       expect(comment).toContain('API_KEY');
-      expect(comment).toContain('Critical missing variables');
-      expect(comment).toContain('Likely required variables');
+      expect(comment).toContain('**HIGH**');
+      expect(comment).toContain('**MEDIUM**');
     });
 
     test('groups LOW confidence vars in collapsed section', () => {

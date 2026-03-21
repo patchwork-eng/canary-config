@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<coverage generated="1774108262053" clover="3.2.0">
-  <project timestamp="1774108262053" name="All files">
-    <metrics statements="499" coveredstatements="326" conditionals="287" coveredconditionals="179" methods="49" coveredmethods="34" elements="835" coveredelements="539" complexity="0" loc="499" ncloc="499" packages="1" files="8" classes="8"/>
+<coverage generated="1774108660501" clover="3.2.0">
+  <project timestamp="1774108660501" name="All files">
+    <metrics statements="491" coveredstatements="319" conditionals="279" coveredconditionals="176" methods="49" coveredmethods="34" elements="819" coveredelements="529" complexity="0" loc="491" ncloc="491" packages="1" files="8" classes="8"/>
     <file name="config.js" path="C:\Users\jbdri\.openclaw\workspace\canary-config-build\src\config.js">
       <metrics statements="56" coveredstatements="47" conditionals="50" coveredconditionals="39" methods="9" coveredmethods="7"/>
       <line num="1" count="1" type="stmt"/>
@@ -249,16 +249,16 @@
       <line num="228" count="2" type="stmt"/>
     </file>
     <file name="output.js" path="C:\Users\jbdri\.openclaw\workspace\canary-config-build\src\output.js">
-      <metrics statements="170" coveredstatements="105" conditionals="88" coveredconditionals="48" methods="15" coveredmethods="9"/>
+      <metrics statements="162" coveredstatements="98" conditionals="80" coveredconditionals="45" methods="15" coveredmethods="9"/>
       <line num="1" count="1" type="stmt"/>
       <line num="2" count="1" type="stmt"/>
       <line num="3" count="1" type="stmt"/>
       <line num="8" count="1" type="stmt"/>
-      <line num="43" count="6" type="stmt"/>
-      <line num="44" count="6" type="stmt"/>
-      <line num="47" count="6" type="stmt"/>
-      <line num="48" count="77" type="cond" truecount="2" falsecount="0"/>
-      <line num="49" count="4" type="stmt"/>
+      <line num="43" count="2" type="stmt"/>
+      <line num="44" count="2" type="stmt"/>
+      <line num="47" count="2" type="stmt"/>
+      <line num="48" count="56" type="cond" truecount="1" falsecount="1"/>
+      <line num="49" count="0" type="stmt"/>
       <line num="54" count="2" type="stmt"/>
       <line num="55" count="56" type="cond" truecount="1" falsecount="1"/>
       <line num="56" count="0" type="stmt"/>
@@ -313,113 +313,105 @@
       <line num="192" count="3" type="stmt"/>
       <line num="193" count="3" type="stmt"/>
       <line num="194" count="3" type="stmt"/>
-      <line num="195" count="3" type="stmt"/>
       <line num="196" count="3" type="stmt"/>
-      <line num="197" count="3" type="cond" truecount="1" falsecount="1"/>
-      <line num="198" count="0" type="cond" truecount="0" falsecount="2"/>
-      <line num="201" count="3" type="stmt"/>
-      <line num="205" count="8" type="cond" truecount="2" falsecount="0"/>
+      <line num="200" count="8" type="cond" truecount="2" falsecount="0"/>
+      <line num="201" count="1" type="stmt"/>
+      <line num="202" count="1" type="stmt"/>
+      <line num="203" count="1" type="stmt"/>
+      <line num="204" count="1" type="stmt"/>
       <line num="206" count="1" type="stmt"/>
-      <line num="207" count="1" type="stmt"/>
-      <line num="208" count="1" type="stmt"/>
-      <line num="209" count="1" type="stmt"/>
-      <line num="210" count="1" type="stmt"/>
-      <line num="211" count="1" type="stmt"/>
-      <line num="212" count="1" type="cond" truecount="1" falsecount="1"/>
-      <line num="213" count="0" type="cond" truecount="0" falsecount="2"/>
-      <line num="216" count="1" type="stmt"/>
-      <line num="220" count="8" type="cond" truecount="2" falsecount="0"/>
-      <line num="221" count="2" type="stmt"/>
-      <line num="222" count="2" type="stmt"/>
-      <line num="223" count="2" type="stmt"/>
-      <line num="224" count="2" type="stmt"/>
-      <line num="225" count="2" type="stmt"/>
-      <line num="226" count="2" type="stmt"/>
-      <line num="227" count="2" type="stmt"/>
-      <line num="229" count="2" type="stmt"/>
-      <line num="233" count="8" type="cond" truecount="2" falsecount="0"/>
-      <line num="234" count="4" type="stmt"/>
-      <line num="235" count="4" type="stmt"/>
-      <line num="237" count="4" type="stmt"/>
-      <line num="238" count="4" type="stmt"/>
-      <line num="239" count="4" type="stmt"/>
-      <line num="241" count="4" type="stmt"/>
-      <line num="245" count="8" type="cond" truecount="4" falsecount="0"/>
-      <line num="246" count="1" type="stmt"/>
-      <line num="247" count="1" type="stmt"/>
+      <line num="210" count="8" type="cond" truecount="2" falsecount="0"/>
+      <line num="211" count="2" type="stmt"/>
+      <line num="212" count="2" type="stmt"/>
+      <line num="213" count="2" type="stmt"/>
+      <line num="214" count="2" type="stmt"/>
+      <line num="215" count="2" type="stmt"/>
+      <line num="216" count="2" type="stmt"/>
+      <line num="217" count="2" type="stmt"/>
+      <line num="219" count="2" type="stmt"/>
+      <line num="223" count="8" type="cond" truecount="2" falsecount="0"/>
+      <line num="224" count="4" type="stmt"/>
+      <line num="225" count="4" type="stmt"/>
+      <line num="227" count="4" type="stmt"/>
+      <line num="228" count="4" type="stmt"/>
+      <line num="229" count="4" type="stmt"/>
+      <line num="231" count="4" type="stmt"/>
+      <line num="235" count="8" type="cond" truecount="4" falsecount="0"/>
+      <line num="236" count="1" type="stmt"/>
+      <line num="237" count="1" type="stmt"/>
+      <line num="238" count="1" type="stmt"/>
+      <line num="239" count="1" type="stmt"/>
+      <line num="240" count="1" type="cond" truecount="1" falsecount="1"/>
+      <line num="241" count="1" type="cond" truecount="3" falsecount="1"/>
+      <line num="242" count="1" type="cond" truecount="1" falsecount="1"/>
+      <line num="243" count="1" type="stmt"/>
+      <line num="245" count="0" type="stmt"/>
       <line num="248" count="1" type="stmt"/>
-      <line num="249" count="1" type="stmt"/>
-      <line num="250" count="1" type="cond" truecount="1" falsecount="1"/>
-      <line num="251" count="1" type="cond" truecount="3" falsecount="1"/>
-      <line num="252" count="1" type="cond" truecount="1" falsecount="1"/>
+      <line num="252" count="8" type="cond" truecount="2" falsecount="0"/>
       <line num="253" count="1" type="stmt"/>
-      <line num="255" count="0" type="stmt"/>
-      <line num="258" count="1" type="stmt"/>
-      <line num="262" count="8" type="cond" truecount="2" falsecount="0"/>
-      <line num="263" count="1" type="stmt"/>
-      <line num="264" count="1" type="stmt"/>
-      <line num="265" count="1" type="stmt"/>
-      <line num="266" count="1" type="stmt"/>
-      <line num="267" count="1" type="stmt"/>
-      <line num="271" count="8" type="cond" truecount="1" falsecount="1"/>
-      <line num="272" count="0" type="stmt"/>
-      <line num="273" count="0" type="stmt"/>
-      <line num="274" count="0" type="stmt"/>
-      <line num="275" count="0" type="stmt"/>
-      <line num="276" count="0" type="stmt"/>
-      <line num="277" count="0" type="stmt"/>
-      <line num="279" count="0" type="stmt"/>
-      <line num="283" count="8" type="stmt"/>
-      <line num="284" count="8" type="stmt"/>
-      <line num="286" count="8" type="stmt"/>
-      <line num="293" count="0" type="cond" truecount="0" falsecount="2"/>
-      <line num="294" count="0" type="stmt"/>
-      <line num="295" count="0" type="stmt"/>
+      <line num="254" count="1" type="stmt"/>
+      <line num="255" count="1" type="stmt"/>
+      <line num="256" count="1" type="stmt"/>
+      <line num="257" count="1" type="stmt"/>
+      <line num="261" count="8" type="cond" truecount="1" falsecount="1"/>
+      <line num="262" count="0" type="stmt"/>
+      <line num="263" count="0" type="stmt"/>
+      <line num="264" count="0" type="stmt"/>
+      <line num="265" count="0" type="stmt"/>
+      <line num="266" count="0" type="stmt"/>
+      <line num="267" count="0" type="stmt"/>
+      <line num="269" count="0" type="stmt"/>
+      <line num="273" count="8" type="stmt"/>
+      <line num="274" count="8" type="stmt"/>
+      <line num="276" count="8" type="stmt"/>
+      <line num="283" count="0" type="cond" truecount="0" falsecount="2"/>
+      <line num="284" count="0" type="stmt"/>
+      <line num="285" count="0" type="stmt"/>
+      <line num="288" count="0" type="stmt"/>
+      <line num="291" count="0" type="cond" truecount="0" falsecount="2"/>
+      <line num="292" count="0" type="stmt"/>
+      <line num="293" count="0" type="stmt"/>
+      <line num="296" count="0" type="stmt"/>
+      <line num="297" count="0" type="stmt"/>
       <line num="298" count="0" type="stmt"/>
+      <line num="300" count="0" type="stmt"/>
       <line num="301" count="0" type="cond" truecount="0" falsecount="2"/>
-      <line num="302" count="0" type="stmt"/>
       <line num="303" count="0" type="stmt"/>
-      <line num="306" count="0" type="stmt"/>
-      <line num="307" count="0" type="stmt"/>
-      <line num="308" count="0" type="stmt"/>
-      <line num="310" count="0" type="stmt"/>
-      <line num="311" count="0" type="cond" truecount="0" falsecount="2"/>
-      <line num="313" count="0" type="stmt"/>
-      <line num="319" count="0" type="stmt"/>
-      <line num="320" count="0" type="cond" truecount="0" falsecount="2"/>
-      <line num="323" count="0" type="cond" truecount="0" falsecount="2"/>
-      <line num="324" count="0" type="stmt"/>
-      <line num="330" count="0" type="stmt"/>
-      <line num="331" count="0" type="stmt"/>
-      <line num="336" count="0" type="stmt"/>
+      <line num="309" count="0" type="stmt"/>
+      <line num="310" count="0" type="cond" truecount="0" falsecount="2"/>
+      <line num="313" count="0" type="cond" truecount="0" falsecount="2"/>
+      <line num="314" count="0" type="stmt"/>
+      <line num="320" count="0" type="stmt"/>
+      <line num="321" count="0" type="stmt"/>
+      <line num="326" count="0" type="stmt"/>
+      <line num="332" count="0" type="stmt"/>
+      <line num="334" count="0" type="stmt"/>
       <line num="342" count="0" type="stmt"/>
+      <line num="343" count="0" type="stmt"/>
       <line num="344" count="0" type="stmt"/>
-      <line num="352" count="0" type="stmt"/>
-      <line num="353" count="0" type="stmt"/>
-      <line num="354" count="0" type="stmt"/>
-      <line num="356" count="0" type="stmt"/>
-      <line num="370" count="0" type="stmt"/>
+      <line num="346" count="0" type="stmt"/>
+      <line num="360" count="0" type="stmt"/>
+      <line num="363" count="0" type="cond" truecount="0" falsecount="2"/>
+      <line num="364" count="0" type="stmt"/>
+      <line num="365" count="0" type="cond" truecount="0" falsecount="2"/>
+      <line num="366" count="0" type="stmt"/>
+      <line num="367" count="0" type="cond" truecount="0" falsecount="2"/>
+      <line num="368" count="0" type="stmt"/>
+      <line num="369" count="0" type="stmt"/>
       <line num="373" count="0" type="cond" truecount="0" falsecount="2"/>
       <line num="374" count="0" type="stmt"/>
-      <line num="375" count="0" type="cond" truecount="0" falsecount="2"/>
+      <line num="375" count="0" type="stmt"/>
       <line num="376" count="0" type="stmt"/>
-      <line num="377" count="0" type="cond" truecount="0" falsecount="2"/>
       <line num="378" count="0" type="stmt"/>
-      <line num="379" count="0" type="stmt"/>
       <line num="383" count="0" type="cond" truecount="0" falsecount="2"/>
       <line num="384" count="0" type="stmt"/>
       <line num="385" count="0" type="stmt"/>
       <line num="386" count="0" type="stmt"/>
-      <line num="388" count="0" type="stmt"/>
-      <line num="393" count="0" type="cond" truecount="0" falsecount="2"/>
+      <line num="389" count="0" type="stmt"/>
+      <line num="392" count="0" type="cond" truecount="0" falsecount="4"/>
+      <line num="393" count="0" type="stmt"/>
       <line num="394" count="0" type="stmt"/>
-      <line num="395" count="0" type="stmt"/>
-      <line num="396" count="0" type="stmt"/>
-      <line num="399" count="0" type="stmt"/>
-      <line num="402" count="0" type="cond" truecount="0" falsecount="4"/>
-      <line num="403" count="0" type="stmt"/>
-      <line num="404" count="0" type="stmt"/>
-      <line num="409" count="1" type="stmt"/>
+      <line num="399" count="1" type="stmt"/>
     </file>
     <file name="platform-vars.js" path="C:\Users\jbdri\.openclaw\workspace\canary-config-build\src\platform-vars.js">
       <metrics statements="6" coveredstatements="6" conditionals="1" coveredconditionals="0" methods="3" coveredmethods="3"/>

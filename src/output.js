@@ -188,30 +188,20 @@ function generatePRComment(result) {
 
   // HIGH confidence vars
   if (highConfidence.length > 0) {
-    lines.push('### 🔴 Critical missing variables\n');
+    lines.push('**HIGH**\n');
     for (const item of highConfidence) {
       const firstRef = item.refs[0];
-      const description = generateVarDescription(item.name, firstRef.file);
-      lines.push(`- **\`${item.name}\`** — ${description}`);
-      lines.push(`  - Found in: \`${firstRef.file}:${firstRef.line}\``);
-      if (item.refs.length > 1) {
-        lines.push(`  - Also in ${item.refs.length - 1} other location${item.refs.length > 2 ? 's' : ''}`);
-      }
+      lines.push(`\`${item.name}\` — ${firstRef.file}:${firstRef.line}`);
     }
     lines.push('');
   }
 
   // MEDIUM confidence vars
   if (mediumConfidence.length > 0) {
-    lines.push('### ⚠️ Likely required variables\n');
+    lines.push('**MEDIUM**\n');
     for (const item of mediumConfidence) {
       const firstRef = item.refs[0];
-      const description = generateVarDescription(item.name, firstRef.file);
-      lines.push(`- **\`${item.name}\`** (likely required) — ${description}`);
-      lines.push(`  - Found in: \`${firstRef.file}:${firstRef.line}\``);
-      if (item.refs.length > 1) {
-        lines.push(`  - Also in ${item.refs.length - 1} other location${item.refs.length > 2 ? 's' : ''}`);
-      }
+      lines.push(`\`${item.name}\` — ${firstRef.file}:${firstRef.line}`);
     }
     lines.push('');
   }

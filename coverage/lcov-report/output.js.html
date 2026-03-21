@@ -23,16 +23,16 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">62.5% </span>
+                <span class="strong">61.3% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>110/176</span>
+                <span class='fraction'>103/168</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">54.54% </span>
+                <span class="strong">56.25% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>48/88</span>
+                <span class='fraction'>45/80</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">61.76% </span>
+                <span class="strong">60.49% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>105/170</span>
+                <span class='fraction'>98/162</span>
             </div>
         
             
@@ -470,17 +470,7 @@
 <a name='L405'></a><a href='#L405'>405</a>
 <a name='L406'></a><a href='#L406'>406</a>
 <a name='L407'></a><a href='#L407'>407</a>
-<a name='L408'></a><a href='#L408'>408</a>
-<a name='L409'></a><a href='#L409'>409</a>
-<a name='L410'></a><a href='#L410'>410</a>
-<a name='L411'></a><a href='#L411'>411</a>
-<a name='L412'></a><a href='#L412'>412</a>
-<a name='L413'></a><a href='#L413'>413</a>
-<a name='L414'></a><a href='#L414'>414</a>
-<a name='L415'></a><a href='#L415'>415</a>
-<a name='L416'></a><a href='#L416'>416</a>
-<a name='L417'></a><a href='#L417'>417</a>
-<a name='L418'></a><a href='#L418'>418</a></td><td class="line-coverage quiet"><span class="cline-any cline-yes">1x</span>
+<a name='L408'></a><a href='#L408'>408</a></td><td class="line-coverage quiet"><span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -522,13 +512,13 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">6x</span>
-<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">6x</span>
-<span class="cline-any cline-yes">77x</span>
-<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">56x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -674,11 +664,6 @@
 <span class="cline-any cline-yes">3x</span>
 <span class="cline-any cline-yes">3x</span>
 <span class="cline-any cline-yes">3x</span>
-<span class="cline-any cline-yes">3x</span>
-<span class="cline-any cline-yes">3x</span>
-<span class="cline-any cline-yes">3x</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">3x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -689,11 +674,6 @@
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -944,8 +924,8 @@ function generateVarDescription(varName, file) {
 &nbsp;
   // Check var name patterns
   for (const [pattern, description] of Object.entries(VAR_DESCRIPTION_PATTERNS)) {
-    if (lowerName.includes(pattern)) {
-      return `likely required for ${description}`;
+    <span class="missing-if-branch" title="if path not taken" >I</span>if (lowerName.includes(pattern)) {
+<span class="cstat-no" title="statement not covered" >      return `likely required for ${description}`;</span>
     }
   }
 &nbsp;
@@ -1087,30 +1067,20 @@ function generatePRComment(result) {
 &nbsp;
   // HIGH confidence vars
   if (highConfidence.length &gt; 0) {
-    lines.push('### 🔴 Critical missing variables\n');
+    lines.push('**HIGH**\n');
     for (const item of highConfidence) {
       const firstRef = item.refs[0];
-      const description = generateVarDescription(item.name, firstRef.file);
-      lines.push(`- **\`${item.name}\`** — ${description}`);
-      lines.push(`  - Found in: \`${firstRef.file}:${firstRef.line}\``);
-      <span class="missing-if-branch" title="if path not taken" >I</span>if (item.refs.length &gt; 1) {
-<span class="cstat-no" title="statement not covered" >        lines.push(`  - Also in ${item.refs.length - 1} other location${item.refs.length &gt; 2 ? 's' : ''}`);</span>
-      }
+      lines.push(`\`${item.name}\` — ${firstRef.file}:${firstRef.line}`);
     }
     lines.push('');
   }
 &nbsp;
   // MEDIUM confidence vars
   if (mediumConfidence.length &gt; 0) {
-    lines.push('### ⚠️ Likely required variables\n');
+    lines.push('**MEDIUM**\n');
     for (const item of mediumConfidence) {
       const firstRef = item.refs[0];
-      const description = generateVarDescription(item.name, firstRef.file);
-      lines.push(`- **\`${item.name}\`** (likely required) — ${description}`);
-      lines.push(`  - Found in: \`${firstRef.file}:${firstRef.line}\``);
-      <span class="missing-if-branch" title="if path not taken" >I</span>if (item.refs.length &gt; 1) {
-<span class="cstat-no" title="statement not covered" >        lines.push(`  - Also in ${item.refs.length - 1} other location${item.refs.length &gt; 2 ? 's' : ''}`);</span>
-      }
+      lines.push(`\`${item.name}\` — ${firstRef.file}:${firstRef.line}`);
     }
     lines.push('');
   }
@@ -1321,7 +1291,7 @@ module.exports = {
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-03-21T15:51:02.027Z
+                at 2026-03-21T15:57:40.475Z
             </div>
         <script src="prettify.js"></script>
         <script>
