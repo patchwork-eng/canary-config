@@ -34334,6 +34334,7 @@ function loadConfig(configPath) {
     test_only_vars: [],
     ignore_paths: [],
     platform_vars: [],
+    manual_vars: [],
   };
 
   if (!fs.existsSync(configPath)) {
@@ -34354,6 +34355,27 @@ function loadConfig(configPath) {
       return list.map(v => String(v).toUpperCase());
     };
 
+    // Parse manual_vars (can be array of objects with name/description or strings)
+    let manualVars = [];
+    if (Array.isArray(parsed.manual_vars)) {
+      manualVars = parsed.manual_vars.map(v => {
+        if (typeof v === 'object' && v.name) {
+          return {
+            name: String(v.name).toUpperCase(),
+            description: v.description || '',
+            required: v.required !== false,
+          };
+        } else if (typeof v === 'string') {
+          return {
+            name: String(v).toUpperCase(),
+            description: '',
+            required: true,
+          };
+        }
+        return null;
+      }).filter(v => v !== null);
+    }
+
     return {
       ignore_vars: normalizeVarList(parsed.ignore_vars || []),
       optional_vars: normalizeVarList(parsed.optional_vars || []),
@@ -34361,6 +34383,7 @@ function loadConfig(configPath) {
       test_only_vars: normalizeVarList(parsed.test_only_vars || []),
       ignore_paths: Array.isArray(parsed.ignore_paths) ? parsed.ignore_paths : [],
       platform_vars: normalizeVarList(parsed.platform_vars || []),
+      manual_vars: manualVars,
     };
   } catch (error) {
     console.warn(`Warning: Failed to parse ${configPath}: ${error.message}`);
@@ -34370,11 +34393,49 @@ function loadConfig(configPath) {
 
 /**
  * Generates a .canary.yml file with legacy_vars for baseline mode
+ * @param {string[]} missingVars - Static missing var names
+ * @param {Array} dynamicRefs - Dynamic reference objects
+ * @param {object} existingConfig - Existing config to merge with (optional)
  */
-function generateBaselineConfig(missingVars) {
-  const config = {
-    legacy_vars: missingVars.sort(),
-  };
+function generateBaselineConfig(missingVars, dynamicRefs = [], existingConfig = null) {
+  const config = existingConfig || {};
+
+  // Merge legacy_vars (avoid duplicates)
+  const existingLegacy = new Set(config.legacy_vars || []);
+  const newLegacy = missingVars.filter(v => !existingLegacy.has(v));
+  config.legacy_vars = [...existingLegacy, ...newLegacy].sort();
+
+  // Generate manual_vars suggestions from dynamic refs
+  if (dynamicRefs.length > 0) {
+    const existingManual = config.manual_vars || [];
+    const existingManualNames = new Set(
+      existingManual.map(m => (typeof m === 'object' ? m.name : m).toUpperCase())
+    );
+
+    // Group dynamic refs by file for better context
+    const dynamicByFile = {};
+    for (const ref of dynamicRefs) {
+      if (!dynamicByFile[ref.file]) {
+        dynamicByFile[ref.file] = [];
+      }
+      dynamicByFile[ref.file].push(ref);
+    }
+
+    // Add up to 5 examples as manual_vars placeholders
+    const manualVarSuggestions = [];
+    let count = 0;
+    for (const file of Object.keys(dynamicByFile).slice(0, 5)) {
+      if (count >= 5) break;
+      manualVarSuggestions.push({
+        name: `DYNAMIC_VAR_${count + 1}`,
+        description: `Found in ${file} - update this placeholder with actual var name`,
+        required: true,
+      });
+      count++;
+    }
+
+    config.manual_vars = [...existingManual, ...manualVarSuggestions];
+  }
 
   const yamlContent = yaml.dump(config, {
     lineWidth: -1,
@@ -34384,18 +34445,39 @@ function generateBaselineConfig(missingVars) {
   const header = `# Canary Config - Baseline Configuration
 # Generated automatically to establish a baseline for existing env var drift
 #
-# legacy_vars: These vars are used in the codebase but not yet documented in .env.example
-# They are currently ignored by Canary Config checks.
-# Gradually move these to .env.example and remove from this list.
+# legacy_vars: These vars exist in your codebase but are not yet documented.
+#              Add them to .env.example when you get a chance.
+#
+# manual_vars: Dynamic/runtime-injected vars that cannot be statically detected.
+#              Update the placeholder names with actual var names and descriptions.
 #
 `;
 
   return header + yamlContent;
 }
 
+/**
+ * Merges new vars into existing config
+ */
+function mergeWithExistingConfig(configPath, missingVars, dynamicRefs) {
+  let existingConfig = {};
+
+  if (fs.existsSync(configPath)) {
+    try {
+      const content = fs.readFileSync(configPath, 'utf-8');
+      existingConfig = yaml.load(content) || {};
+    } catch (error) {
+      console.warn(`Warning: Could not parse existing config: ${error.message}`);
+    }
+  }
+
+  return generateBaselineConfig(missingVars, dynamicRefs, existingConfig);
+}
+
 module.exports = {
   loadConfig,
   generateBaselineConfig,
+  mergeWithExistingConfig,
 };
 
 
@@ -34405,6 +34487,43 @@ module.exports = {
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 const { isPlatformVar, isBundlerVar } = __nccwpck_require__(5021);
+
+/**
+ * Determines confidence level for a missing var
+ * HIGH: exact static string match in code (not in optional/conditional path)
+ * MEDIUM: found in multiple files OR in non-test file
+ * LOW: found once in optional/conditional path
+ */
+function determineConfidence(varName, refs) {
+  // Check if all refs use static access pattern
+  const allStatic = refs.every(ref => {
+    const pattern = ref.pattern || '';
+    // Check for exact static patterns like process.env.VAR_NAME
+    return pattern.includes(`.${varName}`) || pattern.includes(`"${varName}"`) || pattern.includes(`'${varName}'`);
+  });
+
+  // Check if in multiple files
+  const uniqueFiles = new Set(refs.map(r => r.file));
+  const multipleFiles = uniqueFiles.size > 1;
+
+  // Check for optional/conditional path indicators
+  const file = refs[0].file.toLowerCase();
+  const lowConfidenceIndicators = ['optional', 'fallback', 'default', 'maybe', '/if/', 'feature'];
+  const hasLowConfidenceIndicator = lowConfidenceIndicators.some(indicator => file.includes(indicator));
+
+  // LOW: single file with optional/conditional path indicators
+  if (!multipleFiles && hasLowConfidenceIndicator) {
+    return 'LOW';
+  }
+
+  // HIGH: exact static string match in multiple files OR single file without low-confidence indicators
+  if (allStatic) {
+    return 'HIGH';
+  }
+
+  // MEDIUM: found in multiple files OR single file without low-confidence indicators
+  return 'MEDIUM';
+}
 
 /**
  * Computes the difference between declared and used environment variables
@@ -34421,6 +34540,17 @@ function computeDiff(declaredVars, usedVars, config) {
     ...config.legacy_vars,
     ...(config.test_only_vars || []),
   ]);
+
+  // Add manual_vars to suppression (they're acknowledged as dynamic/runtime-injected)
+  if (config.manual_vars && Array.isArray(config.manual_vars)) {
+    for (const manualVar of config.manual_vars) {
+      if (typeof manualVar === 'object' && manualVar.name) {
+        suppressionSet.add(manualVar.name.toUpperCase());
+      } else if (typeof manualVar === 'string') {
+        suppressionSet.add(manualVar.toUpperCase());
+      }
+    }
+  }
 
   // Check which used vars are missing from template
   for (const [varName, refs] of usedVars.entries()) {
@@ -34444,10 +34574,14 @@ function computeDiff(declaredVars, usedVars, config) {
       continue;
     }
 
+    // Determine confidence level
+    const confidence = determineConfidence(varName, refs);
+
     // This var is missing from template
     missingFromTemplate.push({
       name: varName,
       refs: refs,
+      confidence: confidence,
     });
   }
 
@@ -34501,6 +34635,7 @@ function determineStatus(missingCount, orphanedCount, failOnOrphaned) {
 module.exports = {
   computeDiff,
   determineStatus,
+  determineConfidence,
 };
 
 
@@ -34516,7 +34651,7 @@ const { discoverAndParseTemplates } = __nccwpck_require__(9275);
 const { scanSourceFiles } = __nccwpck_require__(9863);
 const { computeDiff, determineStatus } = __nccwpck_require__(9898);
 const { handleOutput } = __nccwpck_require__(1600);
-const { loadConfig, generateBaselineConfig } = __nccwpck_require__(1283);
+const { loadConfig, mergeWithExistingConfig } = __nccwpck_require__(1283);
 
 async function run() {
   const startTime = Date.now();
@@ -34589,26 +34724,30 @@ async function run() {
 
     // Step 4: Handle baseline mode
     if (mode === 'baseline') {
-      if (missingFromTemplate.length === 0) {
-        console.log('✅ No missing vars. Baseline mode not needed.');
+      if (missingFromTemplate.length === 0 && dynamicRefs.length === 0) {
+        console.log('✅ No missing vars or dynamic refs. Baseline mode not needed.');
         process.exit(0);
       }
 
       const missingVarNames = missingFromTemplate.map(m => m.name);
-      const baselineContent = generateBaselineConfig(missingVarNames);
-      // Use the same path that was loaded as the config (respects config_file input)
-      const baselineConfigPath = configPath;
+      const baselineContent = mergeWithExistingConfig(configPath, missingVarNames, dynamicRefs);
 
-      if (fs.existsSync(baselineConfigPath)) {
-        console.log('⚠️  .canary.yml already exists. Baseline mode aborted.');
-        console.log('To regenerate, delete .canary.yml first.');
-        process.exit(0);
+      fs.writeFileSync(configPath, baselineContent);
+
+      if (fs.existsSync(configPath)) {
+        console.log(`✅ Baseline generated at ${configFile}`);
+      } else {
+        console.log(`✅ Baseline updated at ${configFile}`);
       }
 
-      fs.writeFileSync(baselineConfigPath, baselineContent);
-      console.log(`✅ Generated .canary.yml with ${missingVarNames.length} legacy vars`);
-      console.log('Commit this file to establish a baseline.');
-      console.log('Gradually move vars from legacy_vars to .env.example.');
+      console.log('');
+      console.log('Next steps:');
+      console.log('  1. Review legacy_vars and add them to .env.example when ready');
+      console.log('  2. Update manual_vars placeholders with actual dynamic var names and descriptions');
+      console.log(`  3. Re-run without mode: baseline to enforce (remove the 'mode: baseline' input)`);
+      console.log('');
+
+      // Always exit 0 in baseline mode (never fail)
       process.exit(0);
     }
 
@@ -34630,6 +34769,7 @@ async function run() {
       templateFiles: foundFiles,
       scannedFiles,
       scanDurationMs,
+      config, // Include config for output formatting
     };
 
     await handleOutput(result, {
@@ -34918,6 +35058,65 @@ const core = __nccwpck_require__(7484);
 const github = __nccwpck_require__(3228);
 
 /**
+ * Pattern-based heuristic descriptions for common env vars
+ */
+const VAR_DESCRIPTION_PATTERNS = {
+  stripe: 'payment processing',
+  db: 'database connection',
+  database: 'database connection',
+  postgres: 'PostgreSQL database',
+  mysql: 'MySQL database',
+  mongo: 'MongoDB connection',
+  redis: 'cache/session store',
+  auth: 'authentication',
+  jwt: 'authentication token',
+  token: 'authentication',
+  secret: 'secret key',
+  api_key: 'API authentication',
+  apikey: 'API authentication',
+  key: 'API key',
+  webhook: 'webhook integration',
+  slack: 'Slack integration',
+  email: 'email service',
+  smtp: 'email delivery',
+  sendgrid: 'email delivery',
+  twilio: 'SMS/phone service',
+  s3: 'file storage',
+  bucket: 'cloud storage',
+  aws: 'AWS service',
+  gcp: 'Google Cloud service',
+  azure: 'Azure service',
+  sentry: 'error tracking',
+  log: 'logging service',
+  analytics: 'analytics tracking',
+};
+
+/**
+ * Generates a human-readable description for a var based on its name and file
+ */
+function generateVarDescription(varName, file) {
+  const lowerName = varName.toLowerCase();
+  const lowerFile = file.toLowerCase();
+
+  // Check var name patterns
+  for (const [pattern, description] of Object.entries(VAR_DESCRIPTION_PATTERNS)) {
+    if (lowerName.includes(pattern)) {
+      return `likely required for ${description}`;
+    }
+  }
+
+  // Check file path patterns
+  for (const [pattern, description] of Object.entries(VAR_DESCRIPTION_PATTERNS)) {
+    if (lowerFile.includes(pattern)) {
+      return `used in ${file.split('/').pop()} — likely required for ${description}`;
+    }
+  }
+
+  // Default description
+  return `used in ${file.split('/').pop()}`;
+}
+
+/**
  * Formats output as plain text for console
  */
 function formatTextOutput(result) {
@@ -34927,7 +35126,8 @@ function formatTextOutput(result) {
     lines.push(`❌ Canary Config: ${result.missingFromTemplate.length} missing env var(s)\n`);
 
     for (const item of result.missingFromTemplate) {
-      lines.push(`  ${item.name}`);
+      const confidence = item.confidence || 'MEDIUM';
+      lines.push(`  [${confidence}] ${item.name}`);
       // Show up to 3 references
       const refsToShow = item.refs.slice(0, 3);
       for (const ref of refsToShow) {
@@ -34968,10 +35168,17 @@ function formatTextOutput(result) {
  * Formats output as JSON
  */
 function formatJsonOutput(result) {
+  // Ensure confidence is included in missing vars
+  const missingWithConfidence = result.missingFromTemplate.map(item => ({
+    name: item.name,
+    confidence: item.confidence || 'MEDIUM',
+    refs: item.refs,
+  }));
+
   return JSON.stringify(
     {
       status: result.status,
-      missing_from_template: result.missingFromTemplate,
+      missing_from_template: missingWithConfidence,
       orphaned_in_template: result.orphanedInTemplate,
       dynamic_refs: result.dynamicRefs,
       template_files: result.templateFiles,
@@ -35010,51 +35217,116 @@ function emitGitHubAnnotations(result) {
 }
 
 /**
- * Generates PR comment markdown
+ * Generates PR comment markdown with clean, trust-earning format
  */
 function generatePRComment(result) {
   const lines = [];
+  const config = result.config || {};
 
-  lines.push('## 🐦 Canary Config\n');
-
-  if (result.missingFromTemplate.length > 0) {
-    lines.push(`**${result.missingFromTemplate.length} env var(s) missing from \`.env.example\`**\n`);
-    lines.push('| Variable | First seen in | Line |');
-    lines.push('|----------|--------------|------|');
-
-    for (const item of result.missingFromTemplate) {
-      const firstRef = item.refs[0];
-      lines.push(`| \`${item.name}\` | \`${firstRef.file}\` | ${firstRef.line} |`);
+  // One-line summary
+  if (result.missingFromTemplate.length === 0 && result.orphanedInTemplate.length === 0) {
+    lines.push('## ✅ No env drift detected\n');
+    lines.push('All environment variables are properly documented.\n');
+  } else {
+    const missingCount = result.missingFromTemplate.length;
+    if (missingCount > 0) {
+      lines.push(`## ⚠️ ${missingCount} var${missingCount === 1 ? '' : 's'} missing from .env.example\n`);
+    } else {
+      lines.push('## ✅ No missing environment variables\n');
     }
+  }
 
+  // Group by confidence level
+  const highConfidence = result.missingFromTemplate.filter(v => v.confidence === 'HIGH');
+  const mediumConfidence = result.missingFromTemplate.filter(v => v.confidence === 'MEDIUM');
+  const lowConfidence = result.missingFromTemplate.filter(v => v.confidence === 'LOW');
+
+  // HIGH confidence vars
+  if (highConfidence.length > 0) {
+    lines.push('### 🔴 Critical missing variables\n');
+    for (const item of highConfidence) {
+      const firstRef = item.refs[0];
+      const description = generateVarDescription(item.name, firstRef.file);
+      lines.push(`- **\`${item.name}\`** — ${description}`);
+      lines.push(`  - Found in: \`${firstRef.file}:${firstRef.line}\``);
+      if (item.refs.length > 1) {
+        lines.push(`  - Also in ${item.refs.length - 1} other location${item.refs.length > 2 ? 's' : ''}`);
+      }
+    }
     lines.push('');
-    lines.push('These vars are referenced in the code but not documented in `.env.example`.');
-    lines.push('Deployments and new developer setups will fail silently without them.\n');
-    lines.push('**To fix:** Add them to `.env.example` with placeholder values.\n');
-    lines.push('Or, if these vars are optional (have fallback behavior), add them to `.canary.yml`:');
-    lines.push('```yaml');
-    lines.push('optional_vars:');
-    for (const item of result.missingFromTemplate.slice(0, 3)) {
-      lines.push(`  - ${item.name}`);
+  }
+
+  // MEDIUM confidence vars
+  if (mediumConfidence.length > 0) {
+    lines.push('### ⚠️ Likely required variables\n');
+    for (const item of mediumConfidence) {
+      const firstRef = item.refs[0];
+      const description = generateVarDescription(item.name, firstRef.file);
+      lines.push(`- **\`${item.name}\`** (likely required) — ${description}`);
+      lines.push(`  - Found in: \`${firstRef.file}:${firstRef.line}\``);
+      if (item.refs.length > 1) {
+        lines.push(`  - Also in ${item.refs.length - 1} other location${item.refs.length > 2 ? 's' : ''}`);
+      }
+    }
+    lines.push('');
+  }
+
+  // LOW confidence vars (collapsed)
+  if (lowConfidence.length > 0) {
+    lines.push('<details>');
+    lines.push('<summary>Low-confidence detections (verify before adding)</summary>\n');
+    for (const item of lowConfidence) {
+      const firstRef = item.refs[0];
+      const description = generateVarDescription(item.name, firstRef.file);
+      lines.push(`- **\`${item.name}\`** — ${description}`);
+      lines.push(`  - Found in: \`${firstRef.file}:${firstRef.line}\``);
+    }
+    lines.push('</details>\n');
+  }
+
+  // Copy-paste fix block
+  if (result.missingFromTemplate.length > 0) {
+    lines.push('### To fix: Add to .env.example\n');
+    lines.push('```env');
+    // Only show HIGH and MEDIUM confidence vars in copy-paste block
+    const varsToAdd = [...highConfidence, ...mediumConfidence];
+    for (const item of varsToAdd) {
+      lines.push(`${item.name}=`);
     }
     lines.push('```\n');
   }
 
-  if (result.orphanedInTemplate.length > 0) {
-    lines.push('---');
+  // manual_vars section (if config has them)
+  if (config.manual_vars && config.manual_vars.length > 0) {
     lines.push('<details>');
-    lines.push(`<summary>⚠️ ${result.orphanedInTemplate.length} var(s) in \`.env.example\` not found in codebase (advisory)</summary>\n`);
-    lines.push(`\`${result.orphanedInTemplate.join('`, `')}\`\n`);
-    lines.push('These may be safe to remove from `.env.example`, or may be referenced indirectly.');
-    lines.push('This is advisory only and does not fail the check.');
+    lines.push('<summary>Acknowledged dynamic vars (manual_vars)</summary>\n');
+    lines.push('These vars are set at runtime and excluded from checks:\n');
+    for (const manualVar of config.manual_vars) {
+      const name = typeof manualVar === 'object' ? manualVar.name : manualVar;
+      const description = typeof manualVar === 'object' && manualVar.description ? manualVar.description : '';
+      if (description) {
+        lines.push(`- **\`${name}\`** — ${description}`);
+      } else {
+        lines.push(`- **\`${name}\`**`);
+      }
+    }
     lines.push('</details>\n');
   }
 
+  // Orphaned vars (only if > 0)
+  if (result.orphanedInTemplate.length > 0) {
+    lines.push('<details>');
+    lines.push('<summary>Orphaned variables in .env.example</summary>\n');
+    lines.push(`These are declared in \`.env.example\` but not found in code. Safe to remove if intentional:\n`);
+    lines.push(`\`${result.orphanedInTemplate.join('`, `')}\``);
+    lines.push('</details>\n');
+  }
+
+  // Dynamic refs (if any)
   if (result.dynamicRefs.length > 0) {
-    lines.push('---');
     lines.push('<details>');
     lines.push(`<summary>⚠️ ${result.dynamicRefs.length} dynamic env var reference(s) detected</summary>\n`);
-    lines.push('Dynamic references cannot be statically analyzed. Please verify these manually:\n');
+    lines.push('Dynamic references cannot be statically analyzed. Consider adding them to `manual_vars` in `.canary.yml`:\n');
     const uniqueFiles = [...new Set(result.dynamicRefs.map(r => r.file))].slice(0, 10);
     for (const file of uniqueFiles) {
       lines.push(`- \`${file}\``);
@@ -35062,12 +35334,9 @@ function generatePRComment(result) {
     lines.push('</details>\n');
   }
 
-  if (result.missingFromTemplate.length === 0 && result.orphanedInTemplate.length === 0) {
-    lines.push('✅ **All env vars are properly documented**\n');
-  }
-
+  // Footer
   lines.push('---');
-  lines.push('_[Canary Config](https://canaryconfig.dev) by [Patchwork](https://github.com/patchwork-eng) · also in the suite: [Difflog](https://difflog.io) · [AutoPR](https://autopr.dev) · [Fragile](https://usefragile.dev)_');
+  lines.push('_[Canary Config](https://canaryconfig.dev) by [Patchwork](https://github.com/patchwork-eng) · [Difflog](https://difflog.io) · [AutoPR](https://autopr.dev) · [Fragile](https://usefragile.dev)_');
 
   return lines.join('\n');
 }

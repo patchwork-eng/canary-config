@@ -1,4 +1,4 @@
-const { computeDiff, determineStatus } = require('../src/diff');
+const { computeDiff, determineStatus, determineConfidence } = require('../src/diff');
 
 describe('diff.js', () => {
   describe('computeDiff', () => {
@@ -160,6 +160,103 @@ describe('diff.js', () => {
 
       expect(status).toBe('pass');
       expect(exitCode).toBe(0);
+    });
+  });
+
+  describe('determineConfidence', () => {
+    test('returns HIGH for exact static string match', () => {
+      const refs = [
+        { file: 'src/app.js', line: 1, pattern: 'process.env.STRIPE_KEY' },
+        { file: 'src/payments.js', line: 5, pattern: 'process.env.STRIPE_KEY' },
+      ];
+      const confidence = determineConfidence('STRIPE_KEY', refs);
+      expect(confidence).toBe('HIGH');
+    });
+
+    test('returns MEDIUM for multiple files', () => {
+      const refs = [
+        { file: 'src/app.js', line: 1, pattern: 'process.env[key]' },
+        { file: 'src/config.js', line: 5, pattern: 'process.env[key]' },
+      ];
+      const confidence = determineConfidence('SOME_VAR', refs);
+      expect(confidence).toBe('MEDIUM');
+    });
+
+    test('returns LOW for single file with optional path', () => {
+      const refs = [
+        { file: 'src/optional/feature.js', line: 1, pattern: 'process.env.FEATURE_FLAG' },
+      ];
+      const confidence = determineConfidence('FEATURE_FLAG', refs);
+      expect(confidence).toBe('LOW');
+    });
+
+    test('returns MEDIUM for single file without low-confidence indicators', () => {
+      const refs = [
+        { file: 'src/app.js', line: 1, pattern: 'process.env[key]' },
+      ];
+      const confidence = determineConfidence('SOME_VAR', refs);
+      expect(confidence).toBe('MEDIUM');
+    });
+  });
+
+  describe('manual_vars support', () => {
+    test('excludes vars in manual_vars (object format)', () => {
+      const declaredVars = new Set(['VAR1']);
+      const usedVars = new Map([
+        ['VAR2', [{ file: 'src/app.js', line: 1, pattern: 'process.env[key]' }]],
+      ]);
+      const config = {
+        ignore_vars: [],
+        optional_vars: [],
+        legacy_vars: [],
+        platform_vars: [],
+        manual_vars: [
+          { name: 'VAR2', description: 'Dynamic var', required: true },
+        ],
+      };
+
+      const { missingFromTemplate } = computeDiff(declaredVars, usedVars, config);
+
+      expect(missingFromTemplate.length).toBe(0);
+    });
+
+    test('excludes vars in manual_vars (string format)', () => {
+      const declaredVars = new Set(['VAR1']);
+      const usedVars = new Map([
+        ['VAR2', [{ file: 'src/app.js', line: 1, pattern: 'process.env[key]' }]],
+      ]);
+      const config = {
+        ignore_vars: [],
+        optional_vars: [],
+        legacy_vars: [],
+        platform_vars: [],
+        manual_vars: ['VAR2'],
+      };
+
+      const { missingFromTemplate } = computeDiff(declaredVars, usedVars, config);
+
+      expect(missingFromTemplate.length).toBe(0);
+    });
+  });
+
+  describe('confidence in result', () => {
+    test('missing vars include confidence field', () => {
+      const declaredVars = new Set([]);
+      const usedVars = new Map([
+        ['VAR1', [{ file: 'src/app.js', line: 1, pattern: 'process.env.VAR1' }]],
+      ]);
+      const config = {
+        ignore_vars: [],
+        optional_vars: [],
+        legacy_vars: [],
+        platform_vars: [],
+      };
+
+      const { missingFromTemplate } = computeDiff(declaredVars, usedVars, config);
+
+      expect(missingFromTemplate.length).toBe(1);
+      expect(missingFromTemplate[0].confidence).toBeDefined();
+      expect(['HIGH', 'MEDIUM', 'LOW']).toContain(missingFromTemplate[0].confidence);
     });
   });
 });

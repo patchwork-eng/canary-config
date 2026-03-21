@@ -2,11 +2,12 @@ const { formatTextOutput, formatJsonOutput, generatePRComment } = require('../sr
 
 describe('output.js', () => {
   describe('formatTextOutput', () => {
-    test('formats missing vars', () => {
+    test('formats missing vars with confidence levels', () => {
       const result = {
         missingFromTemplate: [
           {
             name: 'DATABASE_URL',
+            confidence: 'HIGH',
             refs: [
               { file: 'src/db.js', line: 10, pattern: 'process.env.DATABASE_URL' },
             ],
@@ -19,6 +20,7 @@ describe('output.js', () => {
       const output = formatTextOutput(result);
 
       expect(output).toContain('1 missing env var');
+      expect(output).toContain('[HIGH]');
       expect(output).toContain('DATABASE_URL');
       expect(output).toContain('src/db.js:10');
     });
@@ -84,28 +86,124 @@ describe('output.js', () => {
       expect(parsed.scanned_files).toBe(10);
       expect(parsed.template_files).toEqual(['.env.example']);
     });
-  });
 
-  describe('generatePRComment', () => {
-    test('generates comment with missing vars table', () => {
+    test('includes confidence field in missing vars', () => {
       const result = {
+        status: 'fail',
         missingFromTemplate: [
           {
             name: 'DATABASE_URL',
+            confidence: 'HIGH',
             refs: [{ file: 'src/db.js', line: 10, pattern: 'process.env.DATABASE_URL' }],
           },
         ],
         orphanedInTemplate: [],
         dynamicRefs: [],
+        templateFiles: ['.env.example'],
+        scannedFiles: 10,
+        scanDurationMs: 150,
+      };
+
+      const json = formatJsonOutput(result);
+      const parsed = JSON.parse(json);
+
+      expect(parsed.missing_from_template[0].confidence).toBe('HIGH');
+    });
+  });
+
+  describe('generatePRComment', () => {
+    test('generates comment with confidence-based grouping', () => {
+      const result = {
+        missingFromTemplate: [
+          {
+            name: 'DATABASE_URL',
+            confidence: 'HIGH',
+            refs: [{ file: 'src/db.js', line: 10, pattern: 'process.env.DATABASE_URL' }],
+          },
+          {
+            name: 'API_KEY',
+            confidence: 'MEDIUM',
+            refs: [{ file: 'src/api.js', line: 5, pattern: 'process.env[key]' }],
+          },
+        ],
+        orphanedInTemplate: [],
+        dynamicRefs: [],
+        config: {},
       };
 
       const comment = generatePRComment(result);
 
-      expect(comment).toContain('🐦 Canary Config');
-      expect(comment).toContain('1 env var(s) missing');
+      expect(comment).toContain('2 vars missing');
       expect(comment).toContain('DATABASE_URL');
-      expect(comment).toContain('src/db.js');
-      expect(comment).toContain('| Variable | First seen in | Line |');
+      expect(comment).toContain('API_KEY');
+      expect(comment).toContain('Critical missing variables');
+      expect(comment).toContain('Likely required variables');
+    });
+
+    test('groups LOW confidence vars in collapsed section', () => {
+      const result = {
+        missingFromTemplate: [
+          {
+            name: 'FEATURE_FLAG',
+            confidence: 'LOW',
+            refs: [{ file: 'src/optional/feature.js', line: 1, pattern: 'process.env.FEATURE_FLAG' }],
+          },
+        ],
+        orphanedInTemplate: [],
+        dynamicRefs: [],
+        config: {},
+      };
+
+      const comment = generatePRComment(result);
+
+      expect(comment).toContain('<details>');
+      expect(comment).toContain('Low-confidence detections');
+      expect(comment).toContain('FEATURE_FLAG');
+    });
+
+    test('includes copy-paste block with HIGH and MEDIUM vars only', () => {
+      const result = {
+        missingFromTemplate: [
+          {
+            name: 'DATABASE_URL',
+            confidence: 'HIGH',
+            refs: [{ file: 'src/db.js', line: 10, pattern: 'process.env.DATABASE_URL' }],
+          },
+          {
+            name: 'LOW_VAR',
+            confidence: 'LOW',
+            refs: [{ file: 'src/optional/test.js', line: 1, pattern: 'process.env.LOW_VAR' }],
+          },
+        ],
+        orphanedInTemplate: [],
+        dynamicRefs: [],
+        config: {},
+      };
+
+      const comment = generatePRComment(result);
+
+      expect(comment).toContain('```env');
+      expect(comment).toContain('DATABASE_URL=');
+      expect(comment).not.toContain('LOW_VAR=');
+    });
+
+    test('includes manual_vars section when config has them', () => {
+      const result = {
+        missingFromTemplate: [],
+        orphanedInTemplate: [],
+        dynamicRefs: [],
+        config: {
+          manual_vars: [
+            { name: 'DYNAMIC_KEY', description: 'Set at runtime', required: true },
+          ],
+        },
+      };
+
+      const comment = generatePRComment(result);
+
+      expect(comment).toContain('Acknowledged dynamic vars');
+      expect(comment).toContain('DYNAMIC_KEY');
+      expect(comment).toContain('Set at runtime');
     });
 
     test('includes orphaned vars in collapsible section', () => {
@@ -113,12 +211,13 @@ describe('output.js', () => {
         missingFromTemplate: [],
         orphanedInTemplate: ['OLD_VAR', 'LEGACY_KEY'],
         dynamicRefs: [],
+        config: {},
       };
 
       const comment = generatePRComment(result);
 
       expect(comment).toContain('<details>');
-      expect(comment).toContain('not found in codebase');
+      expect(comment).toContain('Orphaned variables');
       expect(comment).toContain('OLD_VAR');
       expect(comment).toContain('LEGACY_KEY');
     });
@@ -128,26 +227,50 @@ describe('output.js', () => {
         missingFromTemplate: [],
         orphanedInTemplate: [],
         dynamicRefs: [],
+        config: {},
       };
 
       const comment = generatePRComment(result);
 
-      expect(comment).toContain('All env vars are properly documented');
+      expect(comment).toContain('No env drift detected');
+      expect(comment).toContain('properly documented');
     });
 
-    test('includes Patchwork suite footer', () => {
+    test('includes correct Patchwork footer', () => {
       const result = {
         missingFromTemplate: [],
         orphanedInTemplate: [],
         dynamicRefs: [],
+        config: {},
       };
 
       const comment = generatePRComment(result);
 
-      expect(comment).toContain('Canary Config');
-      expect(comment).toContain('Difflog');
-      expect(comment).toContain('AutoPR');
-      expect(comment).toContain('Fragile');
+      expect(comment).toContain('[Canary Config](https://canaryconfig.dev)');
+      expect(comment).toContain('[Patchwork](https://github.com/patchwork-eng)');
+      expect(comment).toContain('[Difflog](https://difflog.io)');
+      expect(comment).toContain('[AutoPR](https://autopr.dev)');
+      expect(comment).toContain('[Fragile](https://usefragile.dev)');
+      expect(comment).not.toContain('also in the suite');
+    });
+
+    test('shows one-line summary for missing vars', () => {
+      const result = {
+        missingFromTemplate: [
+          {
+            name: 'DATABASE_URL',
+            confidence: 'HIGH',
+            refs: [{ file: 'src/db.js', line: 10, pattern: 'process.env.DATABASE_URL' }],
+          },
+        ],
+        orphanedInTemplate: [],
+        dynamicRefs: [],
+        config: {},
+      };
+
+      const comment = generatePRComment(result);
+
+      expect(comment).toMatch(/^## ⚠️ 1 var missing/);
     });
   });
 });

@@ -3,6 +3,65 @@ const core = require('@actions/core');
 const github = require('@actions/github');
 
 /**
+ * Pattern-based heuristic descriptions for common env vars
+ */
+const VAR_DESCRIPTION_PATTERNS = {
+  stripe: 'payment processing',
+  db: 'database connection',
+  database: 'database connection',
+  postgres: 'PostgreSQL database',
+  mysql: 'MySQL database',
+  mongo: 'MongoDB connection',
+  redis: 'cache/session store',
+  auth: 'authentication',
+  jwt: 'authentication token',
+  token: 'authentication',
+  secret: 'secret key',
+  api_key: 'API authentication',
+  apikey: 'API authentication',
+  key: 'API key',
+  webhook: 'webhook integration',
+  slack: 'Slack integration',
+  email: 'email service',
+  smtp: 'email delivery',
+  sendgrid: 'email delivery',
+  twilio: 'SMS/phone service',
+  s3: 'file storage',
+  bucket: 'cloud storage',
+  aws: 'AWS service',
+  gcp: 'Google Cloud service',
+  azure: 'Azure service',
+  sentry: 'error tracking',
+  log: 'logging service',
+  analytics: 'analytics tracking',
+};
+
+/**
+ * Generates a human-readable description for a var based on its name and file
+ */
+function generateVarDescription(varName, file) {
+  const lowerName = varName.toLowerCase();
+  const lowerFile = file.toLowerCase();
+
+  // Check var name patterns
+  for (const [pattern, description] of Object.entries(VAR_DESCRIPTION_PATTERNS)) {
+    if (lowerName.includes(pattern)) {
+      return `likely required for ${description}`;
+    }
+  }
+
+  // Check file path patterns
+  for (const [pattern, description] of Object.entries(VAR_DESCRIPTION_PATTERNS)) {
+    if (lowerFile.includes(pattern)) {
+      return `used in ${file.split('/').pop()} — likely required for ${description}`;
+    }
+  }
+
+  // Default description
+  return `used in ${file.split('/').pop()}`;
+}
+
+/**
  * Formats output as plain text for console
  */
 function formatTextOutput(result) {
@@ -12,7 +71,8 @@ function formatTextOutput(result) {
     lines.push(`❌ Canary Config: ${result.missingFromTemplate.length} missing env var(s)\n`);
 
     for (const item of result.missingFromTemplate) {
-      lines.push(`  ${item.name}`);
+      const confidence = item.confidence || 'MEDIUM';
+      lines.push(`  [${confidence}] ${item.name}`);
       // Show up to 3 references
       const refsToShow = item.refs.slice(0, 3);
       for (const ref of refsToShow) {
@@ -53,10 +113,17 @@ function formatTextOutput(result) {
  * Formats output as JSON
  */
 function formatJsonOutput(result) {
+  // Ensure confidence is included in missing vars
+  const missingWithConfidence = result.missingFromTemplate.map(item => ({
+    name: item.name,
+    confidence: item.confidence || 'MEDIUM',
+    refs: item.refs,
+  }));
+
   return JSON.stringify(
     {
       status: result.status,
-      missing_from_template: result.missingFromTemplate,
+      missing_from_template: missingWithConfidence,
       orphaned_in_template: result.orphanedInTemplate,
       dynamic_refs: result.dynamicRefs,
       template_files: result.templateFiles,
@@ -95,51 +162,116 @@ function emitGitHubAnnotations(result) {
 }
 
 /**
- * Generates PR comment markdown
+ * Generates PR comment markdown with clean, trust-earning format
  */
 function generatePRComment(result) {
   const lines = [];
+  const config = result.config || {};
 
-  lines.push('## 🐦 Canary Config\n');
-
-  if (result.missingFromTemplate.length > 0) {
-    lines.push(`**${result.missingFromTemplate.length} env var(s) missing from \`.env.example\`**\n`);
-    lines.push('| Variable | First seen in | Line |');
-    lines.push('|----------|--------------|------|');
-
-    for (const item of result.missingFromTemplate) {
-      const firstRef = item.refs[0];
-      lines.push(`| \`${item.name}\` | \`${firstRef.file}\` | ${firstRef.line} |`);
+  // One-line summary
+  if (result.missingFromTemplate.length === 0 && result.orphanedInTemplate.length === 0) {
+    lines.push('## ✅ No env drift detected\n');
+    lines.push('All environment variables are properly documented.\n');
+  } else {
+    const missingCount = result.missingFromTemplate.length;
+    if (missingCount > 0) {
+      lines.push(`## ⚠️ ${missingCount} var${missingCount === 1 ? '' : 's'} missing from .env.example\n`);
+    } else {
+      lines.push('## ✅ No missing environment variables\n');
     }
+  }
 
+  // Group by confidence level
+  const highConfidence = result.missingFromTemplate.filter(v => v.confidence === 'HIGH');
+  const mediumConfidence = result.missingFromTemplate.filter(v => v.confidence === 'MEDIUM');
+  const lowConfidence = result.missingFromTemplate.filter(v => v.confidence === 'LOW');
+
+  // HIGH confidence vars
+  if (highConfidence.length > 0) {
+    lines.push('### 🔴 Critical missing variables\n');
+    for (const item of highConfidence) {
+      const firstRef = item.refs[0];
+      const description = generateVarDescription(item.name, firstRef.file);
+      lines.push(`- **\`${item.name}\`** — ${description}`);
+      lines.push(`  - Found in: \`${firstRef.file}:${firstRef.line}\``);
+      if (item.refs.length > 1) {
+        lines.push(`  - Also in ${item.refs.length - 1} other location${item.refs.length > 2 ? 's' : ''}`);
+      }
+    }
     lines.push('');
-    lines.push('These vars are referenced in the code but not documented in `.env.example`.');
-    lines.push('Deployments and new developer setups will fail silently without them.\n');
-    lines.push('**To fix:** Add them to `.env.example` with placeholder values.\n');
-    lines.push('Or, if these vars are optional (have fallback behavior), add them to `.canary.yml`:');
-    lines.push('```yaml');
-    lines.push('optional_vars:');
-    for (const item of result.missingFromTemplate.slice(0, 3)) {
-      lines.push(`  - ${item.name}`);
+  }
+
+  // MEDIUM confidence vars
+  if (mediumConfidence.length > 0) {
+    lines.push('### ⚠️ Likely required variables\n');
+    for (const item of mediumConfidence) {
+      const firstRef = item.refs[0];
+      const description = generateVarDescription(item.name, firstRef.file);
+      lines.push(`- **\`${item.name}\`** (likely required) — ${description}`);
+      lines.push(`  - Found in: \`${firstRef.file}:${firstRef.line}\``);
+      if (item.refs.length > 1) {
+        lines.push(`  - Also in ${item.refs.length - 1} other location${item.refs.length > 2 ? 's' : ''}`);
+      }
+    }
+    lines.push('');
+  }
+
+  // LOW confidence vars (collapsed)
+  if (lowConfidence.length > 0) {
+    lines.push('<details>');
+    lines.push('<summary>Low-confidence detections (verify before adding)</summary>\n');
+    for (const item of lowConfidence) {
+      const firstRef = item.refs[0];
+      const description = generateVarDescription(item.name, firstRef.file);
+      lines.push(`- **\`${item.name}\`** — ${description}`);
+      lines.push(`  - Found in: \`${firstRef.file}:${firstRef.line}\``);
+    }
+    lines.push('</details>\n');
+  }
+
+  // Copy-paste fix block
+  if (result.missingFromTemplate.length > 0) {
+    lines.push('### To fix: Add to .env.example\n');
+    lines.push('```env');
+    // Only show HIGH and MEDIUM confidence vars in copy-paste block
+    const varsToAdd = [...highConfidence, ...mediumConfidence];
+    for (const item of varsToAdd) {
+      lines.push(`${item.name}=`);
     }
     lines.push('```\n');
   }
 
-  if (result.orphanedInTemplate.length > 0) {
-    lines.push('---');
+  // manual_vars section (if config has them)
+  if (config.manual_vars && config.manual_vars.length > 0) {
     lines.push('<details>');
-    lines.push(`<summary>⚠️ ${result.orphanedInTemplate.length} var(s) in \`.env.example\` not found in codebase (advisory)</summary>\n`);
-    lines.push(`\`${result.orphanedInTemplate.join('`, `')}\`\n`);
-    lines.push('These may be safe to remove from `.env.example`, or may be referenced indirectly.');
-    lines.push('This is advisory only and does not fail the check.');
+    lines.push('<summary>Acknowledged dynamic vars (manual_vars)</summary>\n');
+    lines.push('These vars are set at runtime and excluded from checks:\n');
+    for (const manualVar of config.manual_vars) {
+      const name = typeof manualVar === 'object' ? manualVar.name : manualVar;
+      const description = typeof manualVar === 'object' && manualVar.description ? manualVar.description : '';
+      if (description) {
+        lines.push(`- **\`${name}\`** — ${description}`);
+      } else {
+        lines.push(`- **\`${name}\`**`);
+      }
+    }
     lines.push('</details>\n');
   }
 
+  // Orphaned vars (only if > 0)
+  if (result.orphanedInTemplate.length > 0) {
+    lines.push('<details>');
+    lines.push('<summary>Orphaned variables in .env.example</summary>\n');
+    lines.push(`These are declared in \`.env.example\` but not found in code. Safe to remove if intentional:\n`);
+    lines.push(`\`${result.orphanedInTemplate.join('`, `')}\``);
+    lines.push('</details>\n');
+  }
+
+  // Dynamic refs (if any)
   if (result.dynamicRefs.length > 0) {
-    lines.push('---');
     lines.push('<details>');
     lines.push(`<summary>⚠️ ${result.dynamicRefs.length} dynamic env var reference(s) detected</summary>\n`);
-    lines.push('Dynamic references cannot be statically analyzed. Please verify these manually:\n');
+    lines.push('Dynamic references cannot be statically analyzed. Consider adding them to `manual_vars` in `.canary.yml`:\n');
     const uniqueFiles = [...new Set(result.dynamicRefs.map(r => r.file))].slice(0, 10);
     for (const file of uniqueFiles) {
       lines.push(`- \`${file}\``);
@@ -147,12 +279,9 @@ function generatePRComment(result) {
     lines.push('</details>\n');
   }
 
-  if (result.missingFromTemplate.length === 0 && result.orphanedInTemplate.length === 0) {
-    lines.push('✅ **All env vars are properly documented**\n');
-  }
-
+  // Footer
   lines.push('---');
-  lines.push('_[Canary Config](https://canaryconfig.dev) by [Patchwork](https://github.com/patchwork-eng) · also in the suite: [Difflog](https://difflog.io) · [AutoPR](https://autopr.dev) · [Fragile](https://usefragile.dev)_');
+  lines.push('_[Canary Config](https://canaryconfig.dev) by [Patchwork](https://github.com/patchwork-eng) · [Difflog](https://difflog.io) · [AutoPR](https://autopr.dev) · [Fragile](https://usefragile.dev)_');
 
   return lines.join('\n');
 }

@@ -84,6 +84,72 @@ optional_vars:
 
       expect(config.ignore_vars).toEqual([]);
     });
+
+    test('parses manual_vars as objects', () => {
+      const configPath = path.join(tempDir, '.canary.yml');
+      const configContent = `
+manual_vars:
+  - name: DYNAMIC_KEY
+    description: 'Set at runtime'
+    required: true
+  - name: OPTIONAL_KEY
+    description: 'Optional dynamic var'
+    required: false
+`;
+      fs.writeFileSync(configPath, configContent);
+
+      const config = loadConfig(configPath);
+
+      expect(config.manual_vars).toHaveLength(2);
+      expect(config.manual_vars[0]).toEqual({
+        name: 'DYNAMIC_KEY',
+        description: 'Set at runtime',
+        required: true,
+      });
+      expect(config.manual_vars[1]).toEqual({
+        name: 'OPTIONAL_KEY',
+        description: 'Optional dynamic var',
+        required: false,
+      });
+    });
+
+    test('parses manual_vars as strings', () => {
+      const configPath = path.join(tempDir, '.canary.yml');
+      const configContent = `
+manual_vars:
+  - DYNAMIC_KEY
+  - ANOTHER_KEY
+`;
+      fs.writeFileSync(configPath, configContent);
+
+      const config = loadConfig(configPath);
+
+      expect(config.manual_vars).toHaveLength(2);
+      expect(config.manual_vars[0]).toEqual({
+        name: 'DYNAMIC_KEY',
+        description: '',
+        required: true,
+      });
+      expect(config.manual_vars[1]).toEqual({
+        name: 'ANOTHER_KEY',
+        description: '',
+        required: true,
+      });
+    });
+
+    test('normalizes manual_vars names to uppercase', () => {
+      const configPath = path.join(tempDir, '.canary.yml');
+      const configContent = `
+manual_vars:
+  - name: dynamic_key
+    description: 'lowercase name'
+`;
+      fs.writeFileSync(configPath, configContent);
+
+      const config = loadConfig(configPath);
+
+      expect(config.manual_vars[0].name).toBe('DYNAMIC_KEY');
+    });
   });
 
   describe('generateBaselineConfig', () => {
@@ -104,6 +170,34 @@ optional_vars:
 
       expect(yamlContent).toContain('Baseline Configuration');
       expect(yamlContent).toContain('legacy_vars');
+    });
+
+    test('generates manual_vars from dynamic refs', () => {
+      const missingVars = ['STATIC_VAR'];
+      const dynamicRefs = [
+        { file: 'src/config.js', line: 5, pattern: 'process.env[key]' },
+        { file: 'src/app.js', line: 10, pattern: 'process.env[varName]' },
+      ];
+
+      const yamlContent = generateBaselineConfig(missingVars, dynamicRefs);
+
+      expect(yamlContent).toContain('manual_vars:');
+      expect(yamlContent).toContain('DYNAMIC_VAR_');
+    });
+
+    test('merges with existing config', () => {
+      const missingVars = ['NEW_VAR'];
+      const dynamicRefs = [];
+      const existingConfig = {
+        legacy_vars: ['OLD_VAR'],
+        ignore_vars: ['IGNORE_ME'],
+      };
+
+      const yamlContent = generateBaselineConfig(missingVars, dynamicRefs, existingConfig);
+
+      expect(yamlContent).toContain('OLD_VAR');
+      expect(yamlContent).toContain('NEW_VAR');
+      expect(yamlContent).toContain('IGNORE_ME');
     });
   });
 });

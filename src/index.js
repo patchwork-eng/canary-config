@@ -5,7 +5,7 @@ const { discoverAndParseTemplates } = require('./template');
 const { scanSourceFiles } = require('./scanner');
 const { computeDiff, determineStatus } = require('./diff');
 const { handleOutput } = require('./output');
-const { loadConfig, generateBaselineConfig } = require('./config');
+const { loadConfig, mergeWithExistingConfig } = require('./config');
 
 async function run() {
   const startTime = Date.now();
@@ -78,26 +78,30 @@ async function run() {
 
     // Step 4: Handle baseline mode
     if (mode === 'baseline') {
-      if (missingFromTemplate.length === 0) {
-        console.log('✅ No missing vars. Baseline mode not needed.');
+      if (missingFromTemplate.length === 0 && dynamicRefs.length === 0) {
+        console.log('✅ No missing vars or dynamic refs. Baseline mode not needed.');
         process.exit(0);
       }
 
       const missingVarNames = missingFromTemplate.map(m => m.name);
-      const baselineContent = generateBaselineConfig(missingVarNames);
-      // Use the same path that was loaded as the config (respects config_file input)
-      const baselineConfigPath = configPath;
+      const baselineContent = mergeWithExistingConfig(configPath, missingVarNames, dynamicRefs);
 
-      if (fs.existsSync(baselineConfigPath)) {
-        console.log('⚠️  .canary.yml already exists. Baseline mode aborted.');
-        console.log('To regenerate, delete .canary.yml first.');
-        process.exit(0);
+      fs.writeFileSync(configPath, baselineContent);
+
+      if (fs.existsSync(configPath)) {
+        console.log(`✅ Baseline generated at ${configFile}`);
+      } else {
+        console.log(`✅ Baseline updated at ${configFile}`);
       }
 
-      fs.writeFileSync(baselineConfigPath, baselineContent);
-      console.log(`✅ Generated .canary.yml with ${missingVarNames.length} legacy vars`);
-      console.log('Commit this file to establish a baseline.');
-      console.log('Gradually move vars from legacy_vars to .env.example.');
+      console.log('');
+      console.log('Next steps:');
+      console.log('  1. Review legacy_vars and add them to .env.example when ready');
+      console.log('  2. Update manual_vars placeholders with actual dynamic var names and descriptions');
+      console.log(`  3. Re-run without mode: baseline to enforce (remove the 'mode: baseline' input)`);
+      console.log('');
+
+      // Always exit 0 in baseline mode (never fail)
       process.exit(0);
     }
 
@@ -119,6 +123,7 @@ async function run() {
       templateFiles: foundFiles,
       scannedFiles,
       scanDurationMs,
+      config, // Include config for output formatting
     };
 
     await handleOutput(result, {

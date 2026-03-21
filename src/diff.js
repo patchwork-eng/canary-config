@@ -1,6 +1,43 @@
 const { isPlatformVar, isBundlerVar } = require('./platform-vars');
 
 /**
+ * Determines confidence level for a missing var
+ * HIGH: exact static string match in code (not in optional/conditional path)
+ * MEDIUM: found in multiple files OR in non-test file
+ * LOW: found once in optional/conditional path
+ */
+function determineConfidence(varName, refs) {
+  // Check if all refs use static access pattern
+  const allStatic = refs.every(ref => {
+    const pattern = ref.pattern || '';
+    // Check for exact static patterns like process.env.VAR_NAME
+    return pattern.includes(`.${varName}`) || pattern.includes(`"${varName}"`) || pattern.includes(`'${varName}'`);
+  });
+
+  // Check if in multiple files
+  const uniqueFiles = new Set(refs.map(r => r.file));
+  const multipleFiles = uniqueFiles.size > 1;
+
+  // Check for optional/conditional path indicators
+  const file = refs[0].file.toLowerCase();
+  const lowConfidenceIndicators = ['optional', 'fallback', 'default', 'maybe', '/if/', 'feature'];
+  const hasLowConfidenceIndicator = lowConfidenceIndicators.some(indicator => file.includes(indicator));
+
+  // LOW: single file with optional/conditional path indicators
+  if (!multipleFiles && hasLowConfidenceIndicator) {
+    return 'LOW';
+  }
+
+  // HIGH: exact static string match in multiple files OR single file without low-confidence indicators
+  if (allStatic) {
+    return 'HIGH';
+  }
+
+  // MEDIUM: found in multiple files OR single file without low-confidence indicators
+  return 'MEDIUM';
+}
+
+/**
  * Computes the difference between declared and used environment variables
  * Returns: { missingFromTemplate: VarRef[], orphanedInTemplate: string[] }
  */
@@ -15,6 +52,17 @@ function computeDiff(declaredVars, usedVars, config) {
     ...config.legacy_vars,
     ...(config.test_only_vars || []),
   ]);
+
+  // Add manual_vars to suppression (they're acknowledged as dynamic/runtime-injected)
+  if (config.manual_vars && Array.isArray(config.manual_vars)) {
+    for (const manualVar of config.manual_vars) {
+      if (typeof manualVar === 'object' && manualVar.name) {
+        suppressionSet.add(manualVar.name.toUpperCase());
+      } else if (typeof manualVar === 'string') {
+        suppressionSet.add(manualVar.toUpperCase());
+      }
+    }
+  }
 
   // Check which used vars are missing from template
   for (const [varName, refs] of usedVars.entries()) {
@@ -38,10 +86,14 @@ function computeDiff(declaredVars, usedVars, config) {
       continue;
     }
 
+    // Determine confidence level
+    const confidence = determineConfidence(varName, refs);
+
     // This var is missing from template
     missingFromTemplate.push({
       name: varName,
       refs: refs,
+      confidence: confidence,
     });
   }
 
@@ -95,4 +147,5 @@ function determineStatus(missingCount, orphanedCount, failOnOrphaned) {
 module.exports = {
   computeDiff,
   determineStatus,
+  determineConfidence,
 };
