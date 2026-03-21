@@ -71,7 +71,7 @@ function isIgnored(filePath, ignorePatterns, scanTestFiles) {
   return false;
 }
 
-function walkDirectory(dir, ignorePatterns, scanTestFiles, results = []) {
+function walkDirectory(dir, ignorePatterns, scanTestFiles, rootDir, results = []) {
   if (!fs.existsSync(dir)) {
     return results;
   }
@@ -80,12 +80,13 @@ function walkDirectory(dir, ignorePatterns, scanTestFiles, results = []) {
 
   for (const entry of entries) {
     const fullPath = path.join(dir, entry.name);
-    const relativePath = fullPath.replace(/\\/g, '/'); // Normalize for Windows
+    // Use rootDir-relative path for ignore pattern matching (normalise Windows seps)
+    const relativePath = path.relative(rootDir, fullPath).replace(/\\/g, '/');
 
     if (entry.isDirectory()) {
       // Check if directory should be ignored
       if (!isIgnored(relativePath + '/', ignorePatterns, scanTestFiles)) {
-        walkDirectory(fullPath, ignorePatterns, scanTestFiles, results);
+        walkDirectory(fullPath, ignorePatterns, scanTestFiles, rootDir, results);
       }
     } else if (entry.isFile()) {
       // Check if file should be ignored
@@ -114,7 +115,7 @@ function scanSourceFiles(rootDir, sourceDirs, ignorePatterns, scanTestFiles) {
 
   for (const dir of dirList) {
     const fullDir = path.join(rootDir, dir);
-    const files = walkDirectory(fullDir, ignorePatterns, scanTestFiles);
+    const files = walkDirectory(fullDir, ignorePatterns, scanTestFiles, rootDir);
 
     for (const fileInfo of files) {
       scannedFiles++;

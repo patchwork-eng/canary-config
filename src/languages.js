@@ -6,9 +6,11 @@ const LANGUAGE_PATTERNS = {
     extensions: ['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs'],
     patterns: [
       // process.env.VARNAME
+      // process.env?.VARNAME    (optional chaining on env object)
       // process.env['VARNAME']
       // process.env["VARNAME"]
-      /process\.env(?:\.([A-Z_][A-Z0-9_]*)|\[['"]([A-Z_][A-Z0-9_]*)['"]\])/g,
+      // process.env?.["VARNAME"] (optional chaining + bracket)
+      /process\.env\??(?:\.([A-Z_][A-Z0-9_]*)|\??\.?\[['"]([A-Z_][A-Z0-9_]*)['"]\])/g,
       // import.meta.env.VARNAME (Vite/ESM)
       /import\.meta\.env\.([A-Z_][A-Z0-9_]*)/g,
     ],
@@ -28,6 +30,7 @@ const LANGUAGE_PATTERNS = {
     ],
     dynamicPatterns: [
       /os\.environ\[(?!['"]).+?\]/g,
+      /os\.environ\.get\s*\((?!['"]).+?\)/g,
     ],
   },
 

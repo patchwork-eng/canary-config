@@ -307,7 +307,7 @@ async function postPRComment(githubToken, commentBody, updateExisting) {
       });
 
       const existingComment = comments.find(
-        comment => comment.user.type === 'Bot' && comment.body.includes('🐦 Canary Config')
+        comment => comment.user.type === 'Bot' && comment.body.includes('Canary Config')
       );
 
       if (existingComment) {

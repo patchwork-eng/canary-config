@@ -602,37 +602,22 @@
       </div>
       <div class="pr-comment-body">
         <h3>🐦 Canary Config</h3>
-        <p><strong>2 env vars missing from <code style="font-family:monospace;font-size:0.9em;">.env.example</code></strong></p>
-        <table class="env-table">
-          <thead>
-            <tr>
-              <th>Variable</th>
-              <th>First seen in</th>
-              <th>Line</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><span class="var-name">STRIPE_WEBHOOK_SECRET</span></td>
-              <td><span class="file-ref">src/webhooks/stripe.ts</span></td>
-              <td><span class="line-num">42</span></td>
-            </tr>
-            <tr>
-              <td><span class="var-name">REDIS_TLS_URL</span></td>
-              <td><span class="file-ref">lib/cache.ts</span></td>
-              <td><span class="line-num">17</span></td>
-            </tr>
-          </tbody>
-        </table>
-        <p style="font-size:13px;color:var(--text-muted);">These vars are referenced in the code but not documented in <code style="font-family:monospace;font-size:0.9em;">.env.example</code>. Deployments and new developer setups will fail silently without them.</p>
+        <p>⚠️ 2 vars missing from <code style="font-family:monospace;font-size:0.9em;">.env.example</code></p>
+        <p style="margin-bottom:4px;"><strong>HIGH</strong><br>
+        <code style="font-family:monospace;font-size:0.9em;color:var(--red);">STRIPE_WEBHOOK_SECRET</code> — src/webhooks/stripe.ts:42</p>
+        <p style="margin-bottom:12px;"><strong>MEDIUM</strong><br>
+        <code style="font-family:monospace;font-size:0.9em;color:var(--yellow);">REDIS_TLS_URL</code> — lib/cache.ts:17</p>
         <div class="pr-fix-box">
-          <div class="fix-label">To fix: add them to <code>.env.example</code></div>
-STRIPE_WEBHOOK_SECRET=whsec_your_webhook_secret_here
-REDIS_TLS_URL=rediss://localhost:6379
+STRIPE_WEBHOOK_SECRET=
+REDIS_TLS_URL=
         </div>
+        <details style="margin-top:12px;">
+          <summary style="cursor:pointer;font-size:13px;color:var(--text-muted);">Low confidence (1)</summary>
+          <p style="margin-top:8px;font-size:13px;color:var(--text-muted);padding-left:16px;"><code style="font-family:monospace;font-size:0.9em;">DEBUG_VERBOSE</code> — scripts/dev.ts:3</p>
+        </details>
       </div>
       <div class="pr-canary-footer">
-        <a href="https://canaryconfig.dev">Canary Config</a> by Patchwork
+        <em><a href="https://canaryconfig.dev">Canary Config</a> by <a href="https://github.com/patchwork-eng">Patchwork</a> &middot; <a href="https://difflog.io">Difflog</a> &middot; <a href="https://autopr.dev">AutoPR</a> &middot; <a href="https://usefragile.dev">Fragile</a></em>
       </div>
     </div>
   </div>
@@ -652,13 +637,18 @@ REDIS_TLS_URL=rediss://localhost:6379
       </div>
       <div class="step">
         <p class="step-num">Step 02</p>
-        <h3>Diffs against .env.example</h3>
-        <p>Pure set math. Vars in code but not in <code style="font-family:monospace;font-size:0.9em;">.env.example</code> = drift. Surfaced immediately, before the PR lands.</p>
+        <h3>Scores by confidence</h3>
+        <p>Assigns <strong>HIGH</strong>, <strong>MEDIUM</strong>, or <strong>LOW</strong> confidence to each missing var — and only surfaces what it's sure about. Use <code style="font-family:monospace;font-size:0.9em;">manual_vars</code> to suppress dynamic or runtime-injected vars that can't be statically detected.</p>
       </div>
       <div class="step">
         <p class="step-num">Step 03</p>
-        <h3>Posts a PR comment</h3>
-        <p>Exactly which vars are missing, exactly where they appear in the code, and exactly what to add. One comment, updated on every push.</p>
+        <h3>Baseline mode for existing repos</h3>
+        <p>Already have drift? Baseline mode snapshots the current state. Only new gaps introduced after the baseline will fail the check — adopt incrementally, without noise.</p>
+      </div>
+      <div class="step">
+        <p class="step-num">Step 04</p>
+        <h3>Zero external calls</h3>
+        <p>No LLM. No API key. No code leaves your runner. All scanning happens inside your GitHub Actions environment. The only outbound call is posting a PR comment via <code style="font-family:monospace;font-size:0.9em;">GITHUB_TOKEN</code>.</p>
       </div>
     </div>
   </div>
@@ -669,7 +659,7 @@ REDIS_TLS_URL=rediss://localhost:6379
   <div class="container">
     <p class="section-label">The output</p>
     <h2>A PR comment that tells you exactly what's missing.</h2>
-    <p class="section-desc">Not a CI failure with a cryptic exit code. A clear table: which vars, which files, which lines — and how to fix it.</p>
+    <p class="section-desc">Not a CI failure with a cryptic exit code. Terse, signal-only output: confidence level, var name, exact file and line. That's the feature.</p>
 
     <div class="pr-comment">
       <div class="pr-comment-header">
@@ -678,41 +668,22 @@ REDIS_TLS_URL=rediss://localhost:6379
       </div>
       <div class="pr-comment-body">
         <h3>🐦 Canary Config</h3>
-        <p><strong>2 env vars missing from <code style="font-family:monospace;font-size:0.9em;">.env.example</code></strong></p>
-        <table class="env-table">
-          <thead>
-            <tr>
-              <th>Variable</th>
-              <th>First seen in</th>
-              <th>Line</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><span class="var-name">STRIPE_WEBHOOK_SECRET</span></td>
-              <td><span class="file-ref">src/webhooks/stripe.ts</span></td>
-              <td><span class="line-num">42</span></td>
-            </tr>
-            <tr>
-              <td><span class="var-name">REDIS_TLS_URL</span></td>
-              <td><span class="file-ref">lib/cache.ts</span></td>
-              <td><span class="line-num">17</span></td>
-            </tr>
-          </tbody>
-        </table>
-        <p style="font-size:13px;color:var(--text-muted);">These vars are referenced in the code but not documented in <code style="font-family:monospace;font-size:0.9em;">.env.example</code>. Deployments and new developer setups will fail silently without them.</p>
+        <p>⚠️ 2 vars missing from <code style="font-family:monospace;font-size:0.9em;">.env.example</code></p>
+        <p style="margin-bottom:4px;"><strong>HIGH</strong><br>
+        <code style="font-family:monospace;font-size:0.9em;color:var(--red);">STRIPE_WEBHOOK_SECRET</code> — src/webhooks/stripe.ts:42</p>
+        <p style="margin-bottom:12px;"><strong>MEDIUM</strong><br>
+        <code style="font-family:monospace;font-size:0.9em;color:var(--yellow);">REDIS_TLS_URL</code> — lib/cache.ts:17</p>
         <div class="pr-fix-box">
-          <div class="fix-label">To fix: add them to <code>.env.example</code></div>
-STRIPE_WEBHOOK_SECRET=whsec_your_webhook_secret_here
-REDIS_TLS_URL=rediss://localhost:6379
+STRIPE_WEBHOOK_SECRET=
+REDIS_TLS_URL=
         </div>
-        <details style="margin-top:16px;">
-          <summary style="cursor:pointer;font-size:13px;color:var(--text-muted);">⚠️ 3 vars in <code style="font-family:monospace;font-size:0.9em;">.env.example</code> not found in codebase (advisory)</summary>
-          <p style="margin-top:8px;font-size:13px;color:var(--text-muted);padding-left:16px;"><code style="font-family:monospace;font-size:0.9em;">LEGACY_API_KEY</code>, <code style="font-family:monospace;font-size:0.9em;">OLD_WEBHOOK_URL</code>, <code style="font-family:monospace;font-size:0.9em;">DEPRECATED_DB_HOST</code> — may be safe to remove from <code style="font-family:monospace;font-size:0.9em;">.env.example</code>. Advisory only, does not fail the check.</p>
+        <details style="margin-top:12px;">
+          <summary style="cursor:pointer;font-size:13px;color:var(--text-muted);">Low confidence (1)</summary>
+          <p style="margin-top:8px;font-size:13px;color:var(--text-muted);padding-left:16px;"><code style="font-family:monospace;font-size:0.9em;">DEBUG_VERBOSE</code> — scripts/dev.ts:3</p>
         </details>
       </div>
       <div class="pr-canary-footer">
-        <a href="https://canaryconfig.dev">Canary Config</a> by Patchwork
+        <em><a href="https://canaryconfig.dev">Canary Config</a> by <a href="https://github.com/patchwork-eng">Patchwork</a> &middot; <a href="https://difflog.io">Difflog</a> &middot; <a href="https://autopr.dev">AutoPR</a> &middot; <a href="https://usefragile.dev">Fragile</a></em>
       </div>
     </div>
   </div>
@@ -774,7 +745,12 @@ REDIS_TLS_URL=rediss://localhost:6379
         <div class="code-header">
           <span>.canary.yml</span>
         </div>
-        <pre><span class="cmt"># Vars with fallback behavior — allowed to be undocumented</span>
+        <pre><span class="cmt"># Dynamic/runtime vars that can't be statically detected — suppress from checks</span>
+<span class="kw">manual_vars</span>:
+  - <span class="str">DYNAMIC_FEATURE_FLAG</span>
+  - <span class="str">RUNTIME_INJECTED_SECRET</span>
+
+<span class="cmt"># Vars with fallback behavior — allowed to be undocumented</span>
 <span class="kw">optional_vars</span>:
   - <span class="str">PORT</span>
   - <span class="str">DEBUG</span>
