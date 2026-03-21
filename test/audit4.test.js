@@ -575,7 +575,7 @@ describe('[Audit4] Output format', () => {
     };
     const comment = generatePRComment(result);
     expect(comment).toContain('[Canary Config](https://canaryconfig.dev)');
-    expect(comment).toContain('[Patchwork](https://github.com/patchwork-eng)');
+    expect(comment).not.toContain('[Patchwork](https://github.com/patchwork-eng)');
   });
 
   test('54. HIGH var name appears in copy-paste block', () => {

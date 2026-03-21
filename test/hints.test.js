@@ -145,8 +145,8 @@ describe('[Hints] Context hints for HIGH confidence vars', () => {
     const lines = comment.split('\n');
     const varLineIndex = lines.findIndex(l => l.includes('- JWT_SECRET'));
     expect(varLineIndex).toBeGreaterThan(-1);
-    // Line 2 should be "used in" line
-    expect(lines[varLineIndex + 1]).toContain('used in');
+    // Line 2 should be path line
+    expect(lines[varLineIndex + 1]).toContain('src/config.ts:5');
     // Line 3 should NOT be a hint (should be empty or another var)
     const line3 = lines[varLineIndex + 2];
     if (line3 && line3.trim()) {
@@ -676,8 +676,8 @@ describe('[Hints] Context hints for HIGH confidence vars', () => {
     expect(customVarLineIndex).toBeGreaterThan(-1);
     // Line 1: var name
     expect(lines[customVarLineIndex]).toBe('- MY_CUSTOM_VAR');
-    // Line 2: used in location
-    expect(lines[customVarLineIndex + 1]).toContain('used in');
+    // Line 2: path location
+    expect(lines[customVarLineIndex + 1]).toContain('src/config.ts:10');
     // Line 3: should not be a hint for MY_CUSTOM_VAR (should be next var or empty)
     const line3 = lines[customVarLineIndex + 2];
     // DATABASE_URL will be next, so line 3 should start with '- DATABASE_URL' not be a hint
@@ -791,7 +791,7 @@ describe('[Hints] Context hints for HIGH confidence vars', () => {
   // FORMAT: 3-line format for HIGH confidence vars
   // ═══════════════════════════════════════════════════════════════════════════
 
-  test('Format: 3-line format with hint (line 1: var, line 2: used in, line 3: hint)', () => {
+  test('Format: 3-line format with hint (line 1: var, line 2: path, line 3: hint)', () => {
     const result = {
       status: 'missing',
       missingFromTemplate: [
@@ -814,13 +814,13 @@ describe('[Hints] Context hints for HIGH confidence vars', () => {
 
     // Line 1: - VAR_NAME
     expect(lines[varLineIndex]).toBe('- STRIPE_WEBHOOK_SECRET');
-    // Line 2: used in location
-    expect(lines[varLineIndex + 1]).toBe('  used in src/webhooks/stripe.ts:42');
+    // Line 2: path location
+    expect(lines[varLineIndex + 1]).toBe('  `src/webhooks/stripe.ts:42`');
     // Line 3: hint
     expect(lines[varLineIndex + 2]).toBe('  Stripe webhook verification');
   });
 
-  test('Format: 2-line format without hint (line 1: var, line 2: used in)', () => {
+  test('Format: 2-line format without hint (line 1: var, line 2: path)', () => {
     const result = {
       status: 'missing',
       missingFromTemplate: [
@@ -843,8 +843,8 @@ describe('[Hints] Context hints for HIGH confidence vars', () => {
 
     // Line 1: - VAR_NAME
     expect(lines[varLineIndex]).toBe('- MY_CUSTOM_VAR');
-    // Line 2: used in location
-    expect(lines[varLineIndex + 1]).toBe('  used in src/config.ts:10');
+    // Line 2: path location
+    expect(lines[varLineIndex + 1]).toBe('  `src/config.ts:10`');
     // Line 3: should NOT be a hint (should be empty or another var)
     const line3 = lines[varLineIndex + 2];
     if (line3 && line3.trim()) {

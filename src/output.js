@@ -242,7 +242,7 @@ function generatePRComment(result) {
   if (missingCount === 0 && result.orphanedInTemplate.length === 0) {
     sections.summary = '✅ Canary Config found no env drift\n';
   } else if (missingCount > 0) {
-    sections.summary = `⚠️ Canary Config found ${missingCount} var${missingCount === 1 ? '' : 's'} referenced in code but missing from .env.example\n`;
+    sections.summary = `⚠️ Canary Config found ${missingCount} env var${missingCount === 1 ? '' : 's'} used in code but missing from .env.example\n`;
   } else {
     sections.summary = '✅ Canary Config found no missing environment variables\n';
   }
@@ -259,7 +259,7 @@ function generatePRComment(result) {
     for (const item of highConfidence) {
       const firstRef = item.refs[0];
       highLines.push(`- ${item.name}`);
-      highLines.push(`  used in ${firstRef.file}:${firstRef.line}`);
+      highLines.push(`  \`${firstRef.file}:${firstRef.line}\``);
 
       // Add context hint if all 3 gates pass
       const hint = getHint(item.name, firstRef.file);
@@ -278,7 +278,7 @@ function generatePRComment(result) {
     for (const item of mediumConfidence) {
       const firstRef = item.refs[0];
       medLines.push(`- ${item.name}`);
-      medLines.push(`  used in ${firstRef.file}:${firstRef.line}`);
+      medLines.push(`  \`${firstRef.file}:${firstRef.line}\``);
     }
     medLines.push('');
     sections.medium = medLines.join('\n');
@@ -306,7 +306,7 @@ function generatePRComment(result) {
       const firstRef = item.refs[0];
       const isDynamic = item.isDynamic || false;
       lowLines.push(`- ${item.name}`);
-      lowLines.push(`  used in ${firstRef.file}:${firstRef.line}`);
+      lowLines.push(`  \`${firstRef.file}:${firstRef.line}\``);
       if (isDynamic) {
         lowLines.push(`  dynamic or indirect reference; review recommended`);
       }
@@ -330,7 +330,7 @@ function generatePRComment(result) {
   }
 
   // Footer (CRITICAL - always include)
-  sections.footer = '---\n_[Canary Config](https://canaryconfig.dev) by [Patchwork](https://github.com/patchwork-eng) · [Difflog](https://difflog.io) · [AutoPR](https://autopr.dev) · [Fragile](https://usefragile.dev)_';
+  sections.footer = '---\n_[Canary Config](https://canaryconfig.dev)_';
 
   // Assemble full comment
   const fullComment = [
@@ -552,3 +552,4 @@ module.exports = {
   writeJobSummary,
   handleOutput,
 };
+

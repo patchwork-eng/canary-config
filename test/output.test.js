@@ -133,7 +133,7 @@ describe('output.js', () => {
 
       const comment = generatePRComment(result);
 
-      expect(comment).toContain('2 vars referenced in code but missing');
+      expect(comment).toContain('2 env vars used in code but missing');
       expect(comment).toContain('DATABASE_URL');
       expect(comment).toContain('API_KEY');
       expect(comment).toContain('**HIGH confidence**');
@@ -235,7 +235,7 @@ describe('output.js', () => {
       expect(comment).toContain('Canary Config found no env drift');
     });
 
-    test('includes correct Patchwork footer', () => {
+    test('includes simplified footer', () => {
       const result = {
         missingFromTemplate: [],
         orphanedInTemplate: [],
@@ -246,11 +246,10 @@ describe('output.js', () => {
       const comment = generatePRComment(result);
 
       expect(comment).toContain('[Canary Config](https://canaryconfig.dev)');
-      expect(comment).toContain('[Patchwork](https://github.com/patchwork-eng)');
-      expect(comment).toContain('[Difflog](https://difflog.io)');
-      expect(comment).toContain('[AutoPR](https://autopr.dev)');
-      expect(comment).toContain('[Fragile](https://usefragile.dev)');
-      expect(comment).not.toContain('also in the suite');
+      expect(comment).not.toContain('[Patchwork](https://github.com/patchwork-eng)');
+      expect(comment).not.toContain('[Difflog](https://difflog.io)');
+      expect(comment).not.toContain('[AutoPR](https://autopr.dev)');
+      expect(comment).not.toContain('[Fragile](https://usefragile.dev)');
     });
 
     test('shows one-line summary for missing vars', () => {
@@ -269,7 +268,7 @@ describe('output.js', () => {
 
       const comment = generatePRComment(result);
 
-      expect(comment).toMatch(/^⚠️ Canary Config found 1 var/);
+      expect(comment).toMatch(/^⚠️ Canary Config found 1 env var/);
     });
   });
 });

@@ -90,7 +90,7 @@ describe('[F1] Copy-paste block omitted when ALL missing vars are LOW confidence
     };
     const comment = generatePRComment(result);
     // The header mentions 1 missing var...
-    expect(comment).toContain('1 var referenced in code but missing');
+    expect(comment).toContain('1 env var used in code but missing');
     // ...but NO copy-paste block at all
     expect(comment).not.toContain('```env');
     expect(comment).not.toContain('Suggested update');
@@ -324,7 +324,7 @@ describe('[BB-3] Three vars, all confidence levels — render correctness', () =
 
   test('header shows total missing count', () => {
     const comment = generatePRComment(result);
-    expect(comment).toContain('3 vars referenced in code but missing');
+    expect(comment).toContain('3 env vars used in code but missing');
   });
 
   test('HIGH section is present', () => {

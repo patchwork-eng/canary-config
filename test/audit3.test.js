@@ -380,7 +380,7 @@ describe('[Test G] 3 missing vars all LOW confidence → no copy-paste block', (
     const comment = generatePRComment(result);
 
     // Should mention missing vars
-    expect(comment).toContain('3 vars referenced in code but missing');
+    expect(comment).toContain('3 env vars used in code but missing');
     // Should NOT have copy-paste block
     expect(comment).not.toContain('```env');
     expect(comment).not.toContain('Suggested update');
