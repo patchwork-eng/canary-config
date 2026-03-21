@@ -134,29 +134,104 @@ describe('diff.js', () => {
   });
 
   describe('determineStatus', () => {
-    test('returns fail when missing vars exist', () => {
-      const { status, exitCode } = determineStatus(1, 0, false);
+    test('default behavior: exits 0 even with HIGH confidence missing vars', () => {
+      const missingVars = [
+        { name: 'VAR1', confidence: 'HIGH', refs: [] }
+      ];
+      const { status, exitCode } = determineStatus(missingVars, 0, false, false);
+
+      expect(status).toBe('warn');
+      expect(exitCode).toBe(0);
+    });
+
+    test('default behavior: exits 0 even with MEDIUM confidence missing vars', () => {
+      const missingVars = [
+        { name: 'VAR1', confidence: 'MEDIUM', refs: [] }
+      ];
+      const { status, exitCode } = determineStatus(missingVars, 0, false, false);
+
+      expect(status).toBe('warn');
+      expect(exitCode).toBe(0);
+    });
+
+    test('default behavior: exits 0 even with LOW confidence missing vars', () => {
+      const missingVars = [
+        { name: 'VAR1', confidence: 'LOW', refs: [] }
+      ];
+      const { status, exitCode } = determineStatus(missingVars, 0, false, false);
+
+      expect(status).toBe('warn');
+      expect(exitCode).toBe(0);
+    });
+
+    test('fail_on_missing=true: exits 1 with HIGH confidence vars', () => {
+      const missingVars = [
+        { name: 'VAR1', confidence: 'HIGH', refs: [] }
+      ];
+      const { status, exitCode } = determineStatus(missingVars, 0, true, false);
 
       expect(status).toBe('fail');
       expect(exitCode).toBe(1);
     });
 
+    test('fail_on_missing=true: exits 1 with MEDIUM confidence vars', () => {
+      const missingVars = [
+        { name: 'VAR1', confidence: 'MEDIUM', refs: [] }
+      ];
+      const { status, exitCode } = determineStatus(missingVars, 0, true, false);
+
+      expect(status).toBe('fail');
+      expect(exitCode).toBe(1);
+    });
+
+    test('fail_on_missing=true: exits 0 with ONLY LOW confidence vars', () => {
+      const missingVars = [
+        { name: 'VAR1', confidence: 'LOW', refs: [] }
+      ];
+      const { status, exitCode } = determineStatus(missingVars, 0, true, false);
+
+      expect(status).toBe('warn');
+      expect(exitCode).toBe(0);
+    });
+
+    test('fail_on_missing=true: exits 1 when mix of HIGH and LOW confidence vars', () => {
+      const missingVars = [
+        { name: 'VAR1', confidence: 'HIGH', refs: [] },
+        { name: 'VAR2', confidence: 'LOW', refs: [] }
+      ];
+      const { status, exitCode } = determineStatus(missingVars, 0, true, false);
+
+      expect(status).toBe('fail');
+      expect(exitCode).toBe(1);
+    });
+
+    test('fail_on_missing=true: exits 0 with 0 missing vars', () => {
+      const missingVars = [];
+      const { status, exitCode } = determineStatus(missingVars, 0, true, false);
+
+      expect(status).toBe('pass');
+      expect(exitCode).toBe(0);
+    });
+
     test('returns fail when orphaned and fail_on_orphaned is true', () => {
-      const { status, exitCode } = determineStatus(0, 1, true);
+      const missingVars = [];
+      const { status, exitCode } = determineStatus(missingVars, 1, false, true);
 
       expect(status).toBe('fail');
       expect(exitCode).toBe(1);
     });
 
     test('returns warn when orphaned but fail_on_orphaned is false', () => {
-      const { status, exitCode } = determineStatus(0, 1, false);
+      const missingVars = [];
+      const { status, exitCode } = determineStatus(missingVars, 1, false, false);
 
       expect(status).toBe('warn');
       expect(exitCode).toBe(0);
     });
 
     test('returns pass when no issues', () => {
-      const { status, exitCode } = determineStatus(0, 0, false);
+      const missingVars = [];
+      const { status, exitCode } = determineStatus(missingVars, 0, false, false);
 
       expect(status).toBe('pass');
       expect(exitCode).toBe(0);

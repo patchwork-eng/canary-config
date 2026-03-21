@@ -130,9 +130,27 @@ function computeDiff(declaredVars, usedVars, config) {
 /**
  * Determines the overall status and exit code
  */
-function determineStatus(missingCount, orphanedCount, failOnOrphaned) {
-  if (missingCount > 0) {
-    return { status: 'fail', exitCode: 1 };
+function determineStatus(missingFromTemplate, orphanedCount, failOnMissing, failOnOrphaned) {
+  const missingCount = Array.isArray(missingFromTemplate) ? missingFromTemplate.length : 0;
+
+  // Check if there are any HIGH or MEDIUM confidence missing vars
+  const hasHighOrMediumConfidence = Array.isArray(missingFromTemplate) &&
+    missingFromTemplate.some(m => m.confidence === 'HIGH' || m.confidence === 'MEDIUM');
+
+  // Determine if we should fail based on missing vars
+  if (missingCount > 0 && failOnMissing) {
+    if (hasHighOrMediumConfidence) {
+      // Fail if there are HIGH or MEDIUM confidence missing vars
+      return { status: 'fail', exitCode: 1 };
+    } else {
+      // Only LOW confidence vars — warn but don't fail (too noisy to be a hard gate)
+      return { status: 'warn', exitCode: 0 };
+    }
+  }
+
+  // Default behavior: comment-only, non-blocking (even with missing vars)
+  if (missingCount > 0 && !failOnMissing) {
+    return { status: 'warn', exitCode: 0 };
   }
 
   if (failOnOrphaned && orphanedCount > 0) {

@@ -258,7 +258,13 @@ describe('[BB-2] Node.js with 1 missing HIGH var', () => {
     expect(missingFromTemplate[0].name).toBe('STRIPE_SECRET');
     expect(missingFromTemplate[0].confidence).toBe('HIGH');
 
-    const { status, exitCode } = determineStatus(missingFromTemplate.length, 0, false);
+    // Default behavior: exit 0
+    const { status: defaultStatus, exitCode: defaultCode } = determineStatus(missingFromTemplate, 0, false, false);
+    expect(defaultStatus).toBe('warn');
+    expect(defaultCode).toBe(0);
+
+    // With fail_on_missing=true: exit 1 for HIGH confidence
+    const { status, exitCode } = determineStatus(missingFromTemplate, 0, true, false);
     expect(status).toBe('fail');
     expect(exitCode).toBe(1);
   });
@@ -417,7 +423,13 @@ describe('[BB-10] Empty .env.example', () => {
     const { missingFromTemplate } = computeDiff(declaredVars, usedVars, config);
 
     expect(missingFromTemplate.length).toBe(3);
-    const { exitCode } = determineStatus(missingFromTemplate.length, 0, false);
+
+    // Default behavior: exit 0
+    const { exitCode: defaultCode } = determineStatus(missingFromTemplate, 0, false, false);
+    expect(defaultCode).toBe(0);
+
+    // With fail_on_missing=true: exit 1 for missing vars
+    const { exitCode } = determineStatus(missingFromTemplate, 0, true, false);
     expect(exitCode).toBe(1);
   });
 });

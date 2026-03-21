@@ -31,6 +31,14 @@ inputs:
     required: false
     default: 'false'
 
+  fail_on_missing:
+    description: >
+      Whether to fail the check (exit 1) when missing vars are found.
+      Default false — posts a PR comment but does not block the merge.
+      Set to true to enforce .env.example completeness as a hard gate.
+    required: false
+    default: 'false'
+
   fail_on_orphaned:
     description: >
       Whether to fail (exit 1) when .env.example has vars not found in the codebase.

@@ -16,6 +16,7 @@ async function run() {
     const sourceDirs = core.getInput('source_dirs') || '.';
     const ignorePathsInput = core.getInput('ignore_paths') || '';
     const scanTestFiles = core.getInput('scan_test_files') === 'true';
+    const failOnMissing = core.getInput('fail_on_missing') === 'true';
     const failOnOrphaned = core.getInput('fail_on_orphaned') === 'true';
     const configFile = core.getInput('config_file') || '.canary.yml';
     const outputFormat = core.getInput('output_format') || 'text';
@@ -107,8 +108,9 @@ async function run() {
 
     // Step 5: Determine status
     const { status, exitCode } = determineStatus(
-      missingFromTemplate.length,
+      missingFromTemplate,
       orphanedInTemplate.length,
+      failOnMissing,
       failOnOrphaned
     );
 

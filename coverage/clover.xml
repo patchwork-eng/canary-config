@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<coverage generated="1774126115894" clover="3.2.0">
-  <project timestamp="1774126115895" name="All files">
-    <metrics statements="553" coveredstatements="402" conditionals="336" coveredconditionals="248" methods="51" coveredmethods="39" elements="940" coveredelements="689" complexity="0" loc="553" ncloc="553" packages="1" files="8" classes="8"/>
+<coverage generated="1774127614849" clover="3.2.0">
+  <project timestamp="1774127614849" name="All files">
+    <metrics statements="561" coveredstatements="409" conditionals="350" coveredconditionals="262" methods="52" coveredmethods="40" elements="963" coveredelements="711" complexity="0" loc="561" ncloc="561" packages="1" files="8" classes="8"/>
     <file name="config.js" path="C:\Users\jbdri\.openclaw\workspace\canary-config-build\src\config.js">
       <metrics statements="59" coveredstatements="57" conditionals="44" coveredconditionals="36" methods="9" coveredmethods="8"/>
       <line num="1" count="5" type="stmt"/>
@@ -65,7 +65,7 @@
       <line num="167" count="5" type="stmt"/>
     </file>
     <file name="diff.js" path="C:\Users\jbdri\.openclaw\workspace\canary-config-build\src\diff.js">
-      <metrics statements="54" coveredstatements="54" conditionals="45" coveredconditionals="43" methods="8" coveredmethods="8"/>
+      <metrics statements="61" coveredstatements="61" conditionals="59" coveredconditionals="57" methods="9" coveredmethods="9"/>
       <line num="1" count="6" type="stmt"/>
       <line num="11" count="30" type="stmt"/>
       <line num="12" count="38" type="cond" truecount="1" falsecount="1"/>
@@ -112,17 +112,24 @@
       <line num="124" count="45" type="stmt"/>
       <line num="125" count="45" type="stmt"/>
       <line num="127" count="45" type="stmt"/>
-      <line num="134" count="7" type="cond" truecount="2" falsecount="0"/>
-      <line num="135" count="3" type="stmt"/>
-      <line num="138" count="4" type="cond" truecount="4" falsecount="0"/>
-      <line num="139" count="1" type="stmt"/>
-      <line num="142" count="3" type="cond" truecount="2" falsecount="0"/>
-      <line num="143" count="2" type="stmt"/>
-      <line num="146" count="1" type="stmt"/>
-      <line num="149" count="6" type="stmt"/>
+      <line num="134" count="16" type="cond" truecount="2" falsecount="0"/>
+      <line num="137" count="16" type="cond" truecount="2" falsecount="0"/>
+      <line num="138" count="11" type="cond" truecount="2" falsecount="0"/>
+      <line num="141" count="16" type="cond" truecount="4" falsecount="0"/>
+      <line num="142" count="6" type="cond" truecount="2" falsecount="0"/>
+      <line num="144" count="5" type="stmt"/>
+      <line num="147" count="1" type="stmt"/>
+      <line num="152" count="10" type="cond" truecount="4" falsecount="0"/>
+      <line num="153" count="5" type="stmt"/>
+      <line num="156" count="5" type="cond" truecount="4" falsecount="0"/>
+      <line num="157" count="1" type="stmt"/>
+      <line num="160" count="4" type="cond" truecount="2" falsecount="0"/>
+      <line num="161" count="2" type="stmt"/>
+      <line num="164" count="2" type="stmt"/>
+      <line num="167" count="6" type="stmt"/>
     </file>
     <file name="index.js" path="C:\Users\jbdri\.openclaw\workspace\canary-config-build\src\index.js">
-      <metrics statements="81" coveredstatements="0" conditionals="34" coveredconditionals="0" methods="3" coveredmethods="0"/>
+      <metrics statements="82" coveredstatements="0" conditionals="34" coveredconditionals="0" methods="3" coveredmethods="0"/>
       <line num="1" count="0" type="stmt"/>
       <line num="2" count="0" type="stmt"/>
       <line num="3" count="0" type="stmt"/>
@@ -138,72 +145,73 @@
       <line num="17" count="0" type="cond" truecount="0" falsecount="2"/>
       <line num="18" count="0" type="stmt"/>
       <line num="19" count="0" type="stmt"/>
-      <line num="20" count="0" type="cond" truecount="0" falsecount="2"/>
+      <line num="20" count="0" type="stmt"/>
       <line num="21" count="0" type="cond" truecount="0" falsecount="2"/>
       <line num="22" count="0" type="cond" truecount="0" falsecount="2"/>
       <line num="23" count="0" type="cond" truecount="0" falsecount="2"/>
-      <line num="24" count="0" type="stmt"/>
+      <line num="24" count="0" type="cond" truecount="0" falsecount="2"/>
       <line num="25" count="0" type="stmt"/>
-      <line num="26" count="0" type="cond" truecount="0" falsecount="2"/>
-      <line num="28" count="0" type="stmt"/>
+      <line num="26" count="0" type="stmt"/>
+      <line num="27" count="0" type="cond" truecount="0" falsecount="2"/>
       <line num="29" count="0" type="stmt"/>
-      <line num="32" count="0" type="stmt"/>
-      <line num="35" count="0" type="cond" truecount="0" falsecount="2"/>
-      <line num="36" count="0" type="stmt"/>
-      <line num="38" count="0" type="stmt"/>
-      <line num="41" count="0" type="stmt"/>
-      <line num="43" count="0" type="cond" truecount="0" falsecount="2"/>
-      <line num="44" count="0" type="stmt"/>
+      <line num="30" count="0" type="stmt"/>
+      <line num="33" count="0" type="stmt"/>
+      <line num="36" count="0" type="cond" truecount="0" falsecount="2"/>
+      <line num="37" count="0" type="stmt"/>
+      <line num="39" count="0" type="stmt"/>
+      <line num="42" count="0" type="stmt"/>
+      <line num="44" count="0" type="cond" truecount="0" falsecount="2"/>
       <line num="45" count="0" type="stmt"/>
       <line num="46" count="0" type="stmt"/>
       <line num="47" count="0" type="stmt"/>
-      <line num="49" count="0" type="cond" truecount="0" falsecount="2"/>
-      <line num="50" count="0" type="stmt"/>
+      <line num="48" count="0" type="stmt"/>
+      <line num="50" count="0" type="cond" truecount="0" falsecount="2"/>
       <line num="51" count="0" type="stmt"/>
       <line num="52" count="0" type="stmt"/>
-      <line num="55" count="0" type="stmt"/>
-      <line num="58" count="0" type="stmt"/>
+      <line num="53" count="0" type="stmt"/>
+      <line num="56" count="0" type="stmt"/>
       <line num="59" count="0" type="stmt"/>
-      <line num="62" count="0" type="stmt"/>
+      <line num="60" count="0" type="stmt"/>
       <line num="63" count="0" type="stmt"/>
-      <line num="70" count="0" type="stmt"/>
-      <line num="73" count="0" type="stmt"/>
-      <line num="80" count="0" type="cond" truecount="0" falsecount="2"/>
-      <line num="81" count="0" type="cond" truecount="0" falsecount="4"/>
-      <line num="82" count="0" type="stmt"/>
+      <line num="64" count="0" type="stmt"/>
+      <line num="71" count="0" type="stmt"/>
+      <line num="74" count="0" type="stmt"/>
+      <line num="81" count="0" type="cond" truecount="0" falsecount="2"/>
+      <line num="82" count="0" type="cond" truecount="0" falsecount="4"/>
       <line num="83" count="0" type="stmt"/>
-      <line num="86" count="0" type="stmt"/>
+      <line num="84" count="0" type="stmt"/>
       <line num="87" count="0" type="stmt"/>
-      <line num="89" count="0" type="stmt"/>
-      <line num="91" count="0" type="cond" truecount="0" falsecount="2"/>
-      <line num="92" count="0" type="stmt"/>
-      <line num="94" count="0" type="stmt"/>
-      <line num="97" count="0" type="stmt"/>
+      <line num="88" count="0" type="stmt"/>
+      <line num="90" count="0" type="stmt"/>
+      <line num="92" count="0" type="cond" truecount="0" falsecount="2"/>
+      <line num="93" count="0" type="stmt"/>
+      <line num="95" count="0" type="stmt"/>
       <line num="98" count="0" type="stmt"/>
       <line num="99" count="0" type="stmt"/>
       <line num="100" count="0" type="stmt"/>
       <line num="101" count="0" type="stmt"/>
       <line num="102" count="0" type="stmt"/>
-      <line num="105" count="0" type="stmt"/>
-      <line num="109" count="0" type="stmt"/>
-      <line num="115" count="0" type="stmt"/>
-      <line num="118" count="0" type="stmt"/>
-      <line num="129" count="0" type="stmt"/>
-      <line num="137" count="0" type="stmt"/>
-      <line num="138" count="0" type="stmt"/>
+      <line num="103" count="0" type="stmt"/>
+      <line num="106" count="0" type="stmt"/>
+      <line num="110" count="0" type="stmt"/>
+      <line num="117" count="0" type="stmt"/>
+      <line num="120" count="0" type="stmt"/>
+      <line num="131" count="0" type="stmt"/>
+      <line num="139" count="0" type="stmt"/>
       <line num="140" count="0" type="stmt"/>
-      <line num="143" count="0" type="stmt"/>
-      <line num="144" count="0" type="stmt"/>
+      <line num="142" count="0" type="stmt"/>
       <line num="145" count="0" type="stmt"/>
-      <line num="147" count="0" type="cond" truecount="0" falsecount="2"/>
-      <line num="148" count="0" type="stmt"/>
-      <line num="149" count="0" type="stmt"/>
+      <line num="146" count="0" type="stmt"/>
+      <line num="147" count="0" type="stmt"/>
+      <line num="149" count="0" type="cond" truecount="0" falsecount="2"/>
       <line num="150" count="0" type="stmt"/>
       <line num="151" count="0" type="stmt"/>
-      <line num="154" count="0" type="stmt"/>
-      <line num="159" count="0" type="cond" truecount="0" falsecount="2"/>
-      <line num="160" count="0" type="stmt"/>
-      <line num="163" count="0" type="stmt"/>
+      <line num="152" count="0" type="stmt"/>
+      <line num="153" count="0" type="stmt"/>
+      <line num="156" count="0" type="stmt"/>
+      <line num="161" count="0" type="cond" truecount="0" falsecount="2"/>
+      <line num="162" count="0" type="stmt"/>
+      <line num="165" count="0" type="stmt"/>
     </file>
     <file name="languages.js" path="C:\Users\jbdri\.openclaw\workspace\canary-config-build\src\languages.js">
       <metrics statements="44" coveredstatements="44" conditionals="30" coveredconditionals="27" methods="4" coveredmethods="4"/>
