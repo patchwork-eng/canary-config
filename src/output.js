@@ -285,6 +285,14 @@ async function postPRComment(githubToken, commentBody, updateExisting) {
     return;
   }
 
+  // Detect unsubstituted GitHub Actions variable syntax (e.g., ${{ secrets.GITHUB_TOKEN }})
+  if (githubToken.includes('${{')) {
+    console.warn('⚠️  GitHub token appears to be an unsubstituted GitHub Actions variable.');
+    console.warn('The literal string was passed instead of the secret value.');
+    console.warn('Skipping PR comment to avoid authentication errors.');
+    return;
+  }
+
   const context = github.context;
 
   // Only post on pull_request events
@@ -293,14 +301,22 @@ async function postPRComment(githubToken, commentBody, updateExisting) {
     return;
   }
 
+  // GitHub has a 65,536 character limit on comments
+  const MAX_COMMENT_LENGTH = 65536;
+  if (commentBody.length > MAX_COMMENT_LENGTH) {
+    const truncationWarning = '\n\n---\n⚠️ **Comment truncated** — output exceeded GitHub\'s 65,536 character limit.';
+    const availableLength = MAX_COMMENT_LENGTH - truncationWarning.length;
+    commentBody = commentBody.substring(0, availableLength) + truncationWarning;
+  }
+
   const octokit = github.getOctokit(githubToken);
   const { owner, repo } = context.repo;
   const pullNumber = context.payload.pull_request.number;
 
   try {
     if (updateExisting) {
-      // Try to find existing comment
-      const { data: comments } = await octokit.rest.issues.listComments({
+      // Try to find existing comment (paginate to handle >30 comments)
+      const comments = await octokit.paginate(octokit.rest.issues.listComments, {
         owner,
         repo,
         issue_number: pullNumber,

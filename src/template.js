@@ -39,8 +39,8 @@ function parseTemplateFile(filePath) {
       processedLine = processedLine.substring(7).trim();
     }
 
-    // Match KEY=value or KEY= or just KEY
-    const match = processedLine.match(/^([A-Z_][A-Z0-9_]*)(?:=.*)?$/i);
+    // Match KEY=value or KEY= or just KEY (allow spaces before =)
+    const match = processedLine.match(/^([A-Z_][A-Z0-9_]*)\s*(?:=.*)?$/i);
     if (match) {
       vars.add(match[1].toUpperCase());
     }

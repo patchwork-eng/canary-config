@@ -71,10 +71,25 @@ function isIgnored(filePath, ignorePatterns, scanTestFiles) {
   return false;
 }
 
-function walkDirectory(dir, ignorePatterns, scanTestFiles, rootDir, results = []) {
+function walkDirectory(dir, ignorePatterns, scanTestFiles, rootDir, results = [], visited = new Set()) {
   if (!fs.existsSync(dir)) {
     return results;
   }
+
+  // Protect against circular symlinks by tracking visited real paths
+  let realPath;
+  try {
+    realPath = fs.realpathSync(dir);
+  } catch (error) {
+    // Skip directories we can't resolve (permission issues, broken symlinks, etc.)
+    return results;
+  }
+
+  if (visited.has(realPath)) {
+    // Already visited this directory (circular symlink or duplicate path)
+    return results;
+  }
+  visited.add(realPath);
 
   const entries = fs.readdirSync(dir, { withFileTypes: true });
 
@@ -86,7 +101,7 @@ function walkDirectory(dir, ignorePatterns, scanTestFiles, rootDir, results = []
     if (entry.isDirectory()) {
       // Check if directory should be ignored
       if (!isIgnored(relativePath + '/', ignorePatterns, scanTestFiles)) {
-        walkDirectory(fullPath, ignorePatterns, scanTestFiles, rootDir, results);
+        walkDirectory(fullPath, ignorePatterns, scanTestFiles, rootDir, results, visited);
       }
     } else if (entry.isFile()) {
       // Check if file should be ignored

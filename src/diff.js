@@ -18,13 +18,15 @@ function determineConfidence(varName, refs) {
   const uniqueFiles = new Set(refs.map(r => r.file));
   const multipleFiles = uniqueFiles.size > 1;
 
-  // Check for optional/conditional path indicators
-  const file = refs[0].file.toLowerCase();
+  // Check for optional/conditional path indicators in ALL refs (escalation: if ANY ref is high-confidence, use HIGH)
   const lowConfidenceIndicators = ['optional', 'fallback', 'default', 'maybe', '/if/', 'feature'];
-  const hasLowConfidenceIndicator = lowConfidenceIndicators.some(indicator => file.includes(indicator));
+  const allRefsLowConfidence = refs.every(ref => {
+    const file = ref.file.toLowerCase();
+    return lowConfidenceIndicators.some(indicator => file.includes(indicator));
+  });
 
-  // LOW: single file with optional/conditional path indicators
-  if (!multipleFiles && hasLowConfidenceIndicator) {
+  // LOW: single file with ALL refs in optional/conditional paths
+  if (!multipleFiles && allRefsLowConfidence) {
     return 'LOW';
   }
 
