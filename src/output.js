@@ -219,12 +219,12 @@ function generatePRComment(result) {
     lines.push('</details>\n');
   }
 
-  // Copy-paste fix block
-  if (result.missingFromTemplate.length > 0) {
+  // Copy-paste fix block — only HIGH + MEDIUM (not LOW)
+  // Must be checked BEFORE the if so varsToAdd is available even when block is skipped.
+  const varsToAdd = [...highConfidence, ...mediumConfidence];
+  if (varsToAdd.length > 0) {
     lines.push('### To fix: Add to .env.example\n');
     lines.push('```env');
-    // Only show HIGH and MEDIUM confidence vars in copy-paste block
-    const varsToAdd = [...highConfidence, ...mediumConfidence];
     for (const item of varsToAdd) {
       lines.push(`${item.name}=`);
     }

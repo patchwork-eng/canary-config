@@ -130,7 +130,8 @@ function scanSourceFiles(rootDir, sourceDirs, ignorePatterns, scanTestFiles) {
           continue;
         }
 
-        const content = fs.readFileSync(fileInfo.path, 'utf-8');
+        // Strip UTF-8 BOM if present — preserves detection on line 1 of BOM-encoded files.
+        const content = fs.readFileSync(fileInfo.path, 'utf-8').replace(/^\uFEFF/, '');
         const { vars, dynamicRefs: fileDynamicRefs } = extractVarsFromContent(
           content,
           fileInfo.language

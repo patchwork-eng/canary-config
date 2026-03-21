@@ -28,9 +28,20 @@ function loadConfig(configPath) {
       return defaultConfig;
     }
 
-    // Normalize all var names to uppercase
-    const normalizeVarList = (list) => {
-      if (!Array.isArray(list)) return [];
+    // Normalize all var names to uppercase.
+    // Warns when the caller provides a scalar (string) instead of an array — a common
+    // YAML authoring mistake (e.g.  ignore_vars: "MY_VAR"  instead of  ignore_vars: [MY_VAR]).
+    // Returns [] in that case so the rest of the pipeline still runs cleanly.
+    const normalizeVarList = (list, fieldName) => {
+      if (list === undefined || list === null) return [];
+      if (!Array.isArray(list)) {
+        console.warn(
+          `Warning: '${fieldName}' in ${configPath} should be a YAML list (array), ` +
+          `got ${typeof list}. The value will be ignored. ` +
+          `Wrap it in square brackets: ${fieldName}: [${list}]`
+        );
+        return [];
+      }
       return list.map(v => String(v).toUpperCase());
     };
 
@@ -56,12 +67,12 @@ function loadConfig(configPath) {
     }
 
     return {
-      ignore_vars: normalizeVarList(parsed.ignore_vars || []),
-      optional_vars: normalizeVarList(parsed.optional_vars || []),
-      legacy_vars: normalizeVarList(parsed.legacy_vars || []),
-      test_only_vars: normalizeVarList(parsed.test_only_vars || []),
+      ignore_vars: normalizeVarList(parsed.ignore_vars, 'ignore_vars'),
+      optional_vars: normalizeVarList(parsed.optional_vars, 'optional_vars'),
+      legacy_vars: normalizeVarList(parsed.legacy_vars, 'legacy_vars'),
+      test_only_vars: normalizeVarList(parsed.test_only_vars, 'test_only_vars'),
       ignore_paths: Array.isArray(parsed.ignore_paths) ? parsed.ignore_paths : [],
-      platform_vars: normalizeVarList(parsed.platform_vars || []),
+      platform_vars: normalizeVarList(parsed.platform_vars, 'platform_vars'),
       manual_vars: manualVars,
     };
   } catch (error) {

@@ -12,7 +12,9 @@ function parseTemplateFile(filePath) {
     return vars;
   }
 
-  const content = fs.readFileSync(filePath, 'utf-8');
+  // Strip UTF-8 BOM if present (U+FEFF) — Node.js preserves it when reading 'utf-8',
+  // which would corrupt the first line and silently miss the first variable.
+  const content = fs.readFileSync(filePath, 'utf-8').replace(/^\uFEFF/, '');
   const lines = content.split('\n');
 
   for (const line of lines) {
