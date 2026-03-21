@@ -1,0 +1,126 @@
+You are conducting audit pass 4 of the Canary Config GitHub Action. 224 tests currently passing across 9 suites. Three prior audits fixed 16 bugs total.
+
+Read ALL source files in src/ and ALL test files in test/ before starting.
+
+Prior audits fixed: node_modules path matching, PR comment dedup emoji search, optional chaining JS, shell var suppression, Python dynamic refs, empty copy-paste on all-LOW confidence, UTF-8 BOM in template+source, scalar string config fields, trailing spaces in .env.example keys, GitHub comment pagination >30, PR comment 65k char limit, unevaluated GITHUB_TOKEN literal, confidence escalation (ALL refs not just first), circular symlink protection.
+
+## WHITE-BOX TARGETS
+
+1. Output truncation — does the 65k char guard truncate in the middle of a code block, leaving unclosed backticks? Does it cut HIGH section or only LOW/orphaned? What message tells the user output is truncated?
+
+2. Baseline merge — if existing .canary.yml has ignore_vars: [A] and new scan finds A as missing, does A get added to legacy_vars? It should NOT — already suppressed.
+
+3. Does computeDiff mutate its inputs? (could cause test isolation bugs)
+
+4. Set operations casing — if suppressionSet has 'my_var' and usedVars has 'MY_VAR', does the suppression work? All normalization should be uppercase.
+
+5. action.yml — does it use node20 for runs.using? Are all input defaults quoted as strings? Does github_token have a sensible default?
+
+6. PR comment pagination — what happens when there are 0 existing comments (empty array, not null)?
+
+7. Manual_vars with description preserved on re-run baseline — if existing .canary.yml has manual_vars with a description and re-run finds same dynamic ref, is the description preserved?
+
+## BLACK-BOX TESTS — write as Jest tests in test/audit4.test.js
+
+Write 80 tests covering:
+
+Template parsing (10 tests):
+- trailing newline only
+- Windows CRLF
+- mixed CRLF/LF
+- export KEY=value format
+- KEY (no equals sign)
+- KEY= (empty value)
+- # KEY=value commented → treated as declared
+- #KEY=value no space → comment, not declared
+- duplicate key → single entry
+- 200 vars → all parsed
+
+Scanner edge cases (10 tests):
+- 0 byte file → no crash
+- file with no env refs → empty result
+- process.env.123INVALID → not matched
+- process.env._PRIVATE → matched
+- 1000 refs to same var → handled
+- emoji in comments near env ref → ref still detected
+- same var on same line twice → handled
+- process.env.NODE_ENV → suppressed (platform var)
+
+Diff set operations (10 tests):
+- used == declared → 0 missing 0 orphaned
+- used subset of declared → 0 missing N orphaned
+- declared subset of used → N missing 0 orphaned
+- all missing in ignore_vars → 0 reported
+- all missing in manual_vars → 0 reported, in acknowledged section
+- all missing in legacy_vars → 0 reported
+- all missing are platform vars → 0 reported
+- var in both ignore_vars AND legacy_vars → 0 reported (no duplicate)
+- orphaned var in ignore_vars → NOT reported as orphaned
+- complete mismatch → all missing all orphaned
+
+Confidence levels (10 tests):
+- 1 ref in src/index.ts → HIGH
+- 1 ref in src/config/fallback.ts → LOW
+- 1 ref in fallback.ts AND 1 ref in index.ts → HIGH (escalation)
+- 3 refs all in low-confidence paths → LOW
+- 2 refs in same file → HIGH
+- bracket notation process.env['KEY'] → HIGH
+- optional chaining process.env?.KEY → HIGH
+- dynamic ref → warning, not in used_vars
+- scan_test_files=false, ref only in test file → not in used_vars
+- scan_test_files=true, ref only in test file → in used_vars
+
+Output format (20 tests):
+- 0 missing 0 orphaned → exactly the clean message, nothing else
+- 0 missing 1 orphaned → clean summary + collapsed orphaned
+- 1 HIGH → correct sections present
+- 1 MEDIUM → correct sections
+- 1 LOW → correct sections, NO copy-paste block
+- 1 HIGH + 1 MEDIUM + 1 LOW → all sections, copy-paste has only HIGH+MEDIUM
+- HIGH section absent when 0 HIGH
+- MEDIUM section absent when 0 MEDIUM
+- LOW section absent when 0 LOW
+- manual_vars section absent when empty
+- orphaned section absent when 0 orphaned
+- copy-paste block absent when only LOW vars
+- footer always present
+- HIGH var name appears in copy-paste block
+- LOW var name does NOT appear in copy-paste block
+- MEDIUM var name appears in copy-paste block
+- output does not contain empty markdown headers
+- output does not contain empty details blocks
+- var name with underscores renders correctly
+- very long var name (60 chars) renders without breaking layout
+
+Config behavior (10 tests):
+- no .canary.yml → defaults, no crash
+- empty .canary.yml → defaults, no crash
+- ignore_vars as array → works
+- ignore_vars as string → warning + fallback to empty
+- ignore_vars as number → warning + fallback to empty
+- manual_vars array of strings → works
+- manual_vars array of objects → works
+- unknown keys in .canary.yml → ignored gracefully
+- all fields set correctly → all applied
+- .canary.yml with only comments → defaults
+
+Baseline mode (10 tests):
+- first run, static missing → in legacy_vars
+- first run, dynamic refs → in manual_vars as stubs
+- first run, no missing vars → exit 0
+- re-run same repo → no changes to .canary.yml
+- re-run new vars → appended, existing preserved
+- re-run malformed existing → fresh write with warning
+- baseline always exits 0
+- var in ignore_vars NOT added to legacy_vars on baseline
+- manual_vars description preserved on re-run
+- baseline mode generates valid parseable YAML
+
+## FIXES
+
+For every issue found severity CRITICAL/HIGH: fix it in source, add a test.
+Run npm test after all fixes. All 224+ must pass.
+
+Commit: git add -A && git commit -m "fix: audit pass 4 — [summary]"
+
+Print final: issues by severity, fixes applied, final test count.

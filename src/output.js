@@ -163,117 +163,211 @@ function emitGitHubAnnotations(result) {
 
 /**
  * Generates PR comment markdown with clean, trust-earning format
+ * Returns object with sections for intelligent truncation
  */
 function generatePRComment(result) {
-  const lines = [];
+  const sections = {};
   const config = result.config || {};
 
-  // One-line summary
+  // One-line summary (CRITICAL - always include)
+  const summaryLines = [];
   if (result.missingFromTemplate.length === 0 && result.orphanedInTemplate.length === 0) {
-    lines.push('## ✅ No env drift detected\n');
-    lines.push('All environment variables are properly documented.\n');
+    summaryLines.push('## ✅ No env drift detected\n');
+    summaryLines.push('All environment variables are properly documented.\n');
   } else {
     const missingCount = result.missingFromTemplate.length;
     if (missingCount > 0) {
-      lines.push(`## ⚠️ ${missingCount} var${missingCount === 1 ? '' : 's'} missing from .env.example\n`);
+      summaryLines.push(`## ⚠️ ${missingCount} var${missingCount === 1 ? '' : 's'} missing from .env.example\n`);
     } else {
-      lines.push('## ✅ No missing environment variables\n');
+      summaryLines.push('## ✅ No missing environment variables\n');
     }
   }
+  sections.summary = summaryLines.join('\n');
 
   // Group by confidence level
   const highConfidence = result.missingFromTemplate.filter(v => v.confidence === 'HIGH');
   const mediumConfidence = result.missingFromTemplate.filter(v => v.confidence === 'MEDIUM');
   const lowConfidence = result.missingFromTemplate.filter(v => v.confidence === 'LOW');
 
-  // HIGH confidence vars
+  // HIGH confidence vars (HIGH priority - keep if possible)
   if (highConfidence.length > 0) {
-    lines.push('**HIGH**\n');
+    const highLines = [];
+    highLines.push('**HIGH**\n');
     for (const item of highConfidence) {
       const firstRef = item.refs[0];
-      lines.push(`\`${item.name}\` — ${firstRef.file}:${firstRef.line}`);
+      highLines.push(`\`${item.name}\` — ${firstRef.file}:${firstRef.line}`);
     }
-    lines.push('');
+    highLines.push('');
+    sections.high = highLines.join('\n');
   }
 
-  // MEDIUM confidence vars
+  // MEDIUM confidence vars (HIGH priority - keep if possible)
   if (mediumConfidence.length > 0) {
-    lines.push('**MEDIUM**\n');
+    const medLines = [];
+    medLines.push('**MEDIUM**\n');
     for (const item of mediumConfidence) {
       const firstRef = item.refs[0];
-      lines.push(`\`${item.name}\` — ${firstRef.file}:${firstRef.line}`);
+      medLines.push(`\`${item.name}\` — ${firstRef.file}:${firstRef.line}`);
     }
-    lines.push('');
+    medLines.push('');
+    sections.medium = medLines.join('\n');
   }
 
-  // LOW confidence vars (collapsed)
+  // Copy-paste fix block — only HIGH + MEDIUM (CRITICAL - always include if HIGH/MEDIUM exist)
+  const varsToAdd = [...highConfidence, ...mediumConfidence];
+  if (varsToAdd.length > 0) {
+    const copyPasteLines = [];
+    copyPasteLines.push('### To fix: Add to .env.example\n');
+    copyPasteLines.push('```env');
+    for (const item of varsToAdd) {
+      copyPasteLines.push(`${item.name}=`);
+    }
+    copyPasteLines.push('```\n');
+    sections.copyPaste = copyPasteLines.join('\n');
+  }
+
+  // LOW confidence vars (LOW priority - can truncate)
   if (lowConfidence.length > 0) {
-    lines.push('<details>');
-    lines.push('<summary>Low-confidence detections (verify before adding)</summary>\n');
+    const lowLines = [];
+    lowLines.push('<details>');
+    lowLines.push('<summary>Low-confidence detections (verify before adding)</summary>\n');
     for (const item of lowConfidence) {
       const firstRef = item.refs[0];
       const description = generateVarDescription(item.name, firstRef.file);
-      lines.push(`- **\`${item.name}\`** — ${description}`);
-      lines.push(`  - Found in: \`${firstRef.file}:${firstRef.line}\``);
+      lowLines.push(`- **\`${item.name}\`** — ${description}`);
+      lowLines.push(`  - Found in: \`${firstRef.file}:${firstRef.line}\``);
     }
-    lines.push('</details>\n');
+    lowLines.push('</details>\n');
+    sections.low = lowLines.join('\n');
   }
 
-  // Copy-paste fix block — only HIGH + MEDIUM (not LOW)
-  // Must be checked BEFORE the if so varsToAdd is available even when block is skipped.
-  const varsToAdd = [...highConfidence, ...mediumConfidence];
-  if (varsToAdd.length > 0) {
-    lines.push('### To fix: Add to .env.example\n');
-    lines.push('```env');
-    for (const item of varsToAdd) {
-      lines.push(`${item.name}=`);
-    }
-    lines.push('```\n');
-  }
-
-  // manual_vars section (if config has them)
+  // manual_vars section (MEDIUM priority)
   if (config.manual_vars && config.manual_vars.length > 0) {
-    lines.push('<details>');
-    lines.push('<summary>Acknowledged dynamic vars (manual_vars)</summary>\n');
-    lines.push('These vars are set at runtime and excluded from checks:\n');
+    const manualLines = [];
+    manualLines.push('<details>');
+    manualLines.push('<summary>Acknowledged dynamic vars (manual_vars)</summary>\n');
+    manualLines.push('These vars are set at runtime and excluded from checks:\n');
     for (const manualVar of config.manual_vars) {
       const name = typeof manualVar === 'object' ? manualVar.name : manualVar;
       const description = typeof manualVar === 'object' && manualVar.description ? manualVar.description : '';
       if (description) {
-        lines.push(`- **\`${name}\`** — ${description}`);
+        manualLines.push(`- **\`${name}\`** — ${description}`);
       } else {
-        lines.push(`- **\`${name}\`**`);
+        manualLines.push(`- **\`${name}\`**`);
       }
     }
-    lines.push('</details>\n');
+    manualLines.push('</details>\n');
+    sections.manualVars = manualLines.join('\n');
   }
 
-  // Orphaned vars (only if > 0)
+  // Orphaned vars (LOW priority - can truncate)
   if (result.orphanedInTemplate.length > 0) {
-    lines.push('<details>');
-    lines.push('<summary>Orphaned variables in .env.example</summary>\n');
-    lines.push(`These are declared in \`.env.example\` but not found in code. Safe to remove if intentional:\n`);
-    lines.push(`\`${result.orphanedInTemplate.join('`, `')}\``);
-    lines.push('</details>\n');
+    const orphanedLines = [];
+    orphanedLines.push('<details>');
+    orphanedLines.push('<summary>Orphaned variables in .env.example</summary>\n');
+    orphanedLines.push(`These are declared in \`.env.example\` but not found in code. Safe to remove if intentional:\n`);
+    orphanedLines.push(`\`${result.orphanedInTemplate.join('`, `')}\``);
+    orphanedLines.push('</details>\n');
+    sections.orphaned = orphanedLines.join('\n');
   }
 
-  // Dynamic refs (if any)
+  // Dynamic refs (LOW priority - can truncate)
   if (result.dynamicRefs.length > 0) {
-    lines.push('<details>');
-    lines.push(`<summary>⚠️ ${result.dynamicRefs.length} dynamic env var reference(s) detected</summary>\n`);
-    lines.push('Dynamic references cannot be statically analyzed. Consider adding them to `manual_vars` in `.canary.yml`:\n');
+    const dynamicLines = [];
+    dynamicLines.push('<details>');
+    dynamicLines.push(`<summary>⚠️ ${result.dynamicRefs.length} dynamic env var reference(s) detected</summary>\n`);
+    dynamicLines.push('Dynamic references cannot be statically analyzed. Consider adding them to `manual_vars` in `.canary.yml`:\n');
     const uniqueFiles = [...new Set(result.dynamicRefs.map(r => r.file))].slice(0, 10);
     for (const file of uniqueFiles) {
-      lines.push(`- \`${file}\``);
+      dynamicLines.push(`- \`${file}\``);
     }
-    lines.push('</details>\n');
+    dynamicLines.push('</details>\n');
+    sections.dynamic = dynamicLines.join('\n');
   }
 
-  // Footer
-  lines.push('---');
-  lines.push('_[Canary Config](https://canaryconfig.dev) by [Patchwork](https://github.com/patchwork-eng) · [Difflog](https://difflog.io) · [AutoPR](https://autopr.dev) · [Fragile](https://usefragile.dev)_');
+  // Footer (CRITICAL - always include)
+  sections.footer = '---\n_[Canary Config](https://canaryconfig.dev) by [Patchwork](https://github.com/patchwork-eng) · [Difflog](https://difflog.io) · [AutoPR](https://autopr.dev) · [Fragile](https://usefragile.dev)_';
 
-  return lines.join('\n');
+  // Assemble full comment
+  const fullComment = [
+    sections.summary,
+    sections.high,
+    sections.medium,
+    sections.copyPaste,
+    sections.low,
+    sections.manualVars,
+    sections.orphaned,
+    sections.dynamic,
+    sections.footer,
+  ].filter(Boolean).join('\n');
+
+  return fullComment;
+}
+
+/**
+ * Intelligently truncates PR comment to fit GitHub's character limit
+ * Preserves critical sections (summary, HIGH/MEDIUM vars, copy-paste) and removes low-priority content
+ */
+function truncatePRComment(commentBody, maxLength = 65536) {
+  if (commentBody.length <= maxLength) {
+    return commentBody;
+  }
+
+  // Parse comment into sections by detecting markdown boundaries
+  const criticalSections = [];
+  const optionalSections = [];
+
+  // Extract summary (first ## header)
+  const summaryMatch = commentBody.match(/^##[^\n]*\n[^\n]*\n/);
+  if (summaryMatch) {
+    criticalSections.push(summaryMatch[0]);
+  }
+
+  // Extract HIGH section
+  const highMatch = commentBody.match(/\*\*HIGH\*\*\n([\s\S]*?)(?=\n\*\*|###|<details>|---)/);
+  if (highMatch) {
+    criticalSections.push(`**HIGH**\n${highMatch[1]}`);
+  }
+
+  // Extract MEDIUM section
+  const mediumMatch = commentBody.match(/\*\*MEDIUM\*\*\n([\s\S]*?)(?=\n<details>|###|---)/);
+  if (mediumMatch) {
+    criticalSections.push(`**MEDIUM**\n${mediumMatch[1]}`);
+  }
+
+  // Extract copy-paste block (critical for user action)
+  const copyPasteMatch = commentBody.match(/### To fix: Add to \.env\.example\n\n```env\n[\s\S]*?```\n/);
+  if (copyPasteMatch) {
+    criticalSections.push(copyPasteMatch[0]);
+  }
+
+  // Extract footer
+  const footerMatch = commentBody.match(/---\n_\[Canary Config\][\s\S]*$/);
+  if (footerMatch) {
+    criticalSections.push(footerMatch[0]);
+  }
+
+  // Build truncated comment with critical sections only
+  const truncatedBody = criticalSections.join('\n');
+
+  // Add truncation notice
+  const truncatedSections = [];
+  if (commentBody.includes('Low-confidence')) truncatedSections.push('LOW confidence vars');
+  if (commentBody.includes('Orphaned variables')) truncatedSections.push('orphaned vars');
+  if (commentBody.includes('dynamic env var')) truncatedSections.push('dynamic refs');
+  if (commentBody.includes('Acknowledged dynamic vars')) truncatedSections.push('manual_vars');
+
+  const truncationNotice = `\n\n---\n⚠️ **Output truncated** — comment exceeded GitHub's 65k character limit.\n\nRemoved sections: ${truncatedSections.join(', ')}. All HIGH and MEDIUM confidence vars are shown above.\n`;
+
+  const finalBody = truncatedBody + truncationNotice;
+
+  // If still over limit, truncate copy-paste block
+  if (finalBody.length > maxLength) {
+    const withoutCopyPaste = criticalSections.filter(s => !s.includes('```env')).join('\n');
+    return withoutCopyPaste + '\n\n---\n⚠️ **Output severely truncated** — see action logs for full output.\n';
+  }
+
+  return finalBody;
 }
 
 /**
@@ -303,11 +397,7 @@ async function postPRComment(githubToken, commentBody, updateExisting) {
 
   // GitHub has a 65,536 character limit on comments
   const MAX_COMMENT_LENGTH = 65536;
-  if (commentBody.length > MAX_COMMENT_LENGTH) {
-    const truncationWarning = '\n\n---\n⚠️ **Comment truncated** — output exceeded GitHub\'s 65,536 character limit.';
-    const availableLength = MAX_COMMENT_LENGTH - truncationWarning.length;
-    commentBody = commentBody.substring(0, availableLength) + truncationWarning;
-  }
+  commentBody = truncatePRComment(commentBody, MAX_COMMENT_LENGTH);
 
   const octokit = github.getOctokit(githubToken);
   const { owner, repo } = context.repo;
@@ -417,6 +507,7 @@ module.exports = {
   formatJsonOutput,
   emitGitHubAnnotations,
   generatePRComment,
+  truncatePRComment,
   postPRComment,
   writeJobSummary,
   handleOutput,
