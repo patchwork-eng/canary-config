@@ -307,9 +307,10 @@ describe('[BB-5] manual_vars suppression in .canary.yml', () => {
       config: { manual_vars: [{ name: 'INJECTED_SECRET', description: 'CI injected', required: true }] },
     };
     const comment = generatePRComment(result);
-    expect(comment).toContain('Acknowledged dynamic vars');
+    expect(comment).toContain('Manual / runtime vars');
     expect(comment).toContain('INJECTED_SECRET');
-    expect(comment).toContain('CI injected');
+    // Descriptions no longer shown in new format
+    expect(comment).not.toContain('CI injected');
   });
 });
 
@@ -426,10 +427,10 @@ describe('Output format correctness', () => {
   test('0 missing vars: shows ONLY success message, no copy-paste block', () => {
     const result = { missingFromTemplate: [], orphanedInTemplate: [], dynamicRefs: [], config: {} };
     const comment = generatePRComment(result);
-    expect(comment).toContain('No env drift detected');
+    expect(comment).toContain('Canary Config found no env drift');
     expect(comment).not.toContain('```env');
-    expect(comment).not.toContain('**HIGH**');
-    expect(comment).not.toContain('**MEDIUM**');
+    expect(comment).not.toContain('**HIGH confidence**');
+    expect(comment).not.toContain('**MEDIUM confidence**');
   });
 
   test('0 HIGH + 2 MEDIUM: no HIGH header, only MEDIUM header', () => {
@@ -441,8 +442,8 @@ describe('Output format correctness', () => {
       orphanedInTemplate: [], dynamicRefs: [], config: {},
     };
     const comment = generatePRComment(result);
-    expect(comment).not.toContain('**HIGH**');
-    expect(comment).toContain('**MEDIUM**');
+    expect(comment).not.toContain('**HIGH confidence**');
+    expect(comment).toContain('**MEDIUM confidence**');
   });
 
   test('copy-paste block does NOT include LOW confidence vars', () => {
@@ -467,7 +468,7 @@ describe('Output format correctness', () => {
   test('manual_vars section absent when manual_vars is empty', () => {
     const result = { missingFromTemplate: [], orphanedInTemplate: [], dynamicRefs: [], config: { manual_vars: [] } };
     const comment = generatePRComment(result);
-    expect(comment).not.toContain('Acknowledged dynamic vars');
+    expect(comment).not.toContain('Manual / runtime vars');
   });
 });
 

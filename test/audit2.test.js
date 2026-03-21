@@ -90,10 +90,10 @@ describe('[F1] Copy-paste block omitted when ALL missing vars are LOW confidence
     };
     const comment = generatePRComment(result);
     // The header mentions 1 missing var...
-    expect(comment).toContain('1 var missing');
+    expect(comment).toContain('1 var referenced in code but missing');
     // ...but NO copy-paste block at all
     expect(comment).not.toContain('```env');
-    expect(comment).not.toContain('### To fix');
+    expect(comment).not.toContain('Suggested update');
   });
 
   test('mixed HIGH+LOW: copy-paste block renders only HIGH var', () => {
@@ -324,25 +324,25 @@ describe('[BB-3] Three vars, all confidence levels — render correctness', () =
 
   test('header shows total missing count', () => {
     const comment = generatePRComment(result);
-    expect(comment).toContain('3 vars missing');
+    expect(comment).toContain('3 vars referenced in code but missing');
   });
 
   test('HIGH section is present', () => {
     const comment = generatePRComment(result);
-    expect(comment).toContain('**HIGH**');
+    expect(comment).toContain('**HIGH confidence**');
     expect(comment).toContain('STRIPE_SECRET');
   });
 
   test('MEDIUM section is present', () => {
     const comment = generatePRComment(result);
-    expect(comment).toContain('**MEDIUM**');
+    expect(comment).toContain('**MEDIUM confidence**');
     expect(comment).toContain('SENDGRID_KEY');
   });
 
   test('LOW section is in a collapsed <details> block', () => {
     const comment = generatePRComment(result);
     expect(comment).toContain('<details>');
-    expect(comment).toContain('Low-confidence detections');
+    expect(comment).toContain('LOW confidence');
     expect(comment).toContain('FEATURE_FLAG');
   });
 
@@ -375,7 +375,7 @@ describe('[BB-4] Zero missing vars, 2 orphaned → advisory warning, exit 0', ()
     expect(text).toContain('LEGACY_KEY');
   });
 
-  test('PR comment shows orphaned section', () => {
+  test('PR comment orphaned section removed in new spec', () => {
     const result = {
       missingFromTemplate: [],
       orphanedInTemplate: ['OLD_VAR', 'LEGACY_KEY'],
@@ -383,9 +383,8 @@ describe('[BB-4] Zero missing vars, 2 orphaned → advisory warning, exit 0', ()
       config: {},
     };
     const comment = generatePRComment(result);
-    expect(comment).toContain('Orphaned variables');
-    expect(comment).toContain('OLD_VAR');
-    expect(comment).toContain('LEGACY_KEY');
+    // Orphaned section no longer shown in new spec
+    expect(comment).not.toContain('Orphaned variables');
     // Does NOT show copy-paste block
     expect(comment).not.toContain('```env');
   });
@@ -645,8 +644,8 @@ describe('[WB-11] Ruby ENV.to_h — should NOT generate any detection', () => {
 
 // ─── White-box WB-12: PR comment 0 missing + N orphaned ─────────────────────
 
-describe('[WB-12] PR comment: 0 missing + N orphaned shows ✅ header + orphaned section', () => {
-  test('header says "No missing environment variables" (✅)', () => {
+describe('[WB-12] PR comment: 0 missing + N orphaned shows ✅ header (orphaned section removed)', () => {
+  test('header says "Canary Config found no missing environment variables" (✅)', () => {
     const result = {
       missingFromTemplate: [],
       orphanedInTemplate: ['OLD_VAR', 'DEAD_KEY'],
@@ -655,10 +654,10 @@ describe('[WB-12] PR comment: 0 missing + N orphaned shows ✅ header + orphaned
     };
     const comment = generatePRComment(result);
     expect(comment).toContain('✅');
-    expect(comment).toContain('No missing environment variables');
+    expect(comment).toContain('Canary Config found no missing environment variables');
   });
 
-  test('orphaned section still shows', () => {
+  test('orphaned section no longer shown (removed in new spec)', () => {
     const result = {
       missingFromTemplate: [],
       orphanedInTemplate: ['OLD_VAR'],
@@ -666,8 +665,8 @@ describe('[WB-12] PR comment: 0 missing + N orphaned shows ✅ header + orphaned
       config: {},
     };
     const comment = generatePRComment(result);
-    expect(comment).toContain('Orphaned variables');
-    expect(comment).toContain('OLD_VAR');
+    // Orphaned section removed from new spec
+    expect(comment).not.toContain('Orphaned variables');
   });
 
   test('no copy-paste block shown', () => {

@@ -405,12 +405,11 @@ describe('[Audit4] Output format', () => {
       config: {},
     };
     const comment = generatePRComment(result);
-    expect(comment).toContain('No env drift detected');
-    expect(comment).toContain('properly documented');
+    expect(comment).toContain('Canary Config found no env drift');
     expect(comment).not.toContain('missing');
   });
 
-  test('42. 0 missing 1 orphaned → clean summary + collapsed orphaned', () => {
+  test('42. 0 missing 1 orphaned → clean summary (orphaned section removed from new spec)', () => {
     const result = {
       missingFromTemplate: [],
       orphanedInTemplate: ['OLD_VAR'],
@@ -418,10 +417,9 @@ describe('[Audit4] Output format', () => {
       config: {},
     };
     const comment = generatePRComment(result);
-    expect(comment).toContain('No missing');
-    expect(comment).toContain('<details>');
-    expect(comment).toContain('Orphaned variables');
-    expect(comment).toContain('OLD_VAR');
+    expect(comment).toContain('Canary Config found no missing');
+    // Orphaned section no longer rendered in new spec
+    expect(comment).not.toContain('Orphaned variables');
   });
 
   test('43. 1 HIGH → correct sections present', () => {
@@ -434,7 +432,7 @@ describe('[Audit4] Output format', () => {
       config: {},
     };
     const comment = generatePRComment(result);
-    expect(comment).toContain('**HIGH**');
+    expect(comment).toContain('**HIGH confidence**');
     expect(comment).toContain('HIGH_VAR');
     expect(comment).toContain('```env');
     expect(comment).toContain('HIGH_VAR=');
@@ -450,7 +448,7 @@ describe('[Audit4] Output format', () => {
       config: {},
     };
     const comment = generatePRComment(result);
-    expect(comment).toContain('**MEDIUM**');
+    expect(comment).toContain('**MEDIUM confidence**');
     expect(comment).toContain('MED_VAR');
     expect(comment).toContain('```env');
     expect(comment).toContain('MED_VAR=');
@@ -467,9 +465,9 @@ describe('[Audit4] Output format', () => {
     };
     const comment = generatePRComment(result);
     expect(comment).toContain('<details>');
-    expect(comment).toContain('Low-confidence');
+    expect(comment).toContain('LOW confidence');
     expect(comment).not.toContain('```env');
-    expect(comment).not.toContain('### To fix');
+    expect(comment).not.toContain('Suggested update');
   });
 
   test('46. 1 HIGH + 1 MEDIUM + 1 LOW → all sections, copy-paste has only HIGH+MEDIUM', () => {
@@ -484,9 +482,9 @@ describe('[Audit4] Output format', () => {
       config: {},
     };
     const comment = generatePRComment(result);
-    expect(comment).toContain('**HIGH**');
-    expect(comment).toContain('**MEDIUM**');
-    expect(comment).toContain('Low-confidence');
+    expect(comment).toContain('**HIGH confidence**');
+    expect(comment).toContain('**MEDIUM confidence**');
+    expect(comment).toContain('LOW confidence');
     expect(comment).toContain('```env');
     expect(comment).toContain('HIGH_VAR=');
     expect(comment).toContain('MED_VAR=');
@@ -503,7 +501,7 @@ describe('[Audit4] Output format', () => {
       config: {},
     };
     const comment = generatePRComment(result);
-    expect(comment).not.toContain('**HIGH**');
+    expect(comment).not.toContain('**HIGH confidence**');
   });
 
   test('48. MEDIUM section absent when 0 MEDIUM', () => {
@@ -516,7 +514,7 @@ describe('[Audit4] Output format', () => {
       config: {},
     };
     const comment = generatePRComment(result);
-    expect(comment).not.toContain('**MEDIUM**');
+    expect(comment).not.toContain('**MEDIUM confidence**');
   });
 
   test('49. LOW section absent when 0 LOW', () => {
@@ -529,7 +527,7 @@ describe('[Audit4] Output format', () => {
       config: {},
     };
     const comment = generatePRComment(result);
-    expect(comment).not.toContain('Low-confidence');
+    expect(comment).not.toContain('LOW confidence');
   });
 
   test('50. manual_vars section absent when empty', () => {
@@ -540,10 +538,10 @@ describe('[Audit4] Output format', () => {
       config: { manual_vars: [] },
     };
     const comment = generatePRComment(result);
-    expect(comment).not.toContain('Acknowledged dynamic vars');
+    expect(comment).not.toContain('Manual / runtime vars');
   });
 
-  test('51. orphaned section absent when 0 orphaned', () => {
+  test('51. orphaned section absent when 0 orphaned (section removed from new spec)', () => {
     const result = {
       missingFromTemplate: [],
       orphanedInTemplate: [],
@@ -551,6 +549,7 @@ describe('[Audit4] Output format', () => {
       config: {},
     };
     const comment = generatePRComment(result);
+    // Orphaned section no longer part of the spec
     expect(comment).not.toContain('Orphaned variables');
   });
 
@@ -655,7 +654,7 @@ describe('[Audit4] Output format', () => {
       config: {},
     };
     const comment = generatePRComment(result);
-    expect(comment).toContain('`MY_VAR_WITH_UNDERSCORES`');
+    expect(comment).toContain('- MY_VAR_WITH_UNDERSCORES');
     expect(comment).toContain('MY_VAR_WITH_UNDERSCORES=');
   });
 
@@ -670,7 +669,7 @@ describe('[Audit4] Output format', () => {
       config: {},
     };
     const comment = generatePRComment(result);
-    expect(comment).toContain(`\`${longName}\``);
+    expect(comment).toContain(`- ${longName}`);
     expect(comment).toContain(`${longName}=`);
   });
 });

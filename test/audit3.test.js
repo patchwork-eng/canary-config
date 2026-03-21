@@ -80,8 +80,8 @@ describe('[Bug 2 Safety Check] Var names cannot inject markdown', () => {
       config: {},
     };
     const comment = generatePRComment(result);
-    // Var name wrapped in backticks → safe
-    expect(comment).toContain('`BOLD_VAR`');
+    // Var name in new bullet format → safe
+    expect(comment).toContain('- BOLD_VAR');
   });
 
   test('var name with underscores renders safely', () => {
@@ -94,7 +94,7 @@ describe('[Bug 2 Safety Check] Var names cannot inject markdown', () => {
       config: {},
     };
     const comment = generatePRComment(result);
-    expect(comment).toContain('`MY_SPECIAL_VAR_123`');
+    expect(comment).toContain('- MY_SPECIAL_VAR_123');
   });
 });
 
@@ -380,12 +380,12 @@ describe('[Test G] 3 missing vars all LOW confidence → no copy-paste block', (
     const comment = generatePRComment(result);
 
     // Should mention missing vars
-    expect(comment).toContain('3 vars missing');
+    expect(comment).toContain('3 vars referenced in code but missing');
     // Should NOT have copy-paste block
     expect(comment).not.toContain('```env');
-    expect(comment).not.toContain('### To fix');
+    expect(comment).not.toContain('Suggested update');
     // LOW vars should be in collapsed section
     expect(comment).toContain('<details>');
-    expect(comment).toContain('Low-confidence');
+    expect(comment).toContain('LOW confidence');
   });
 });

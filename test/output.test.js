@@ -133,11 +133,11 @@ describe('output.js', () => {
 
       const comment = generatePRComment(result);
 
-      expect(comment).toContain('2 vars missing');
+      expect(comment).toContain('2 vars referenced in code but missing');
       expect(comment).toContain('DATABASE_URL');
       expect(comment).toContain('API_KEY');
-      expect(comment).toContain('**HIGH**');
-      expect(comment).toContain('**MEDIUM**');
+      expect(comment).toContain('**HIGH confidence**');
+      expect(comment).toContain('**MEDIUM confidence**');
     });
 
     test('groups LOW confidence vars in collapsed section', () => {
@@ -157,7 +157,7 @@ describe('output.js', () => {
       const comment = generatePRComment(result);
 
       expect(comment).toContain('<details>');
-      expect(comment).toContain('Low-confidence detections');
+      expect(comment).toContain('LOW confidence');
       expect(comment).toContain('FEATURE_FLAG');
     });
 
@@ -201,12 +201,14 @@ describe('output.js', () => {
 
       const comment = generatePRComment(result);
 
-      expect(comment).toContain('Acknowledged dynamic vars');
+      expect(comment).toContain('Manual / runtime vars');
       expect(comment).toContain('DYNAMIC_KEY');
-      expect(comment).toContain('Set at runtime');
+      expect(comment).toContain('Declared in .canary.yml via manual_vars');
+      // Descriptions are no longer shown in the new format
+      expect(comment).not.toContain('Set at runtime');
     });
 
-    test('includes orphaned vars in collapsible section', () => {
+    test('orphaned vars section removed from new spec', () => {
       const result = {
         missingFromTemplate: [],
         orphanedInTemplate: ['OLD_VAR', 'LEGACY_KEY'],
@@ -216,10 +218,8 @@ describe('output.js', () => {
 
       const comment = generatePRComment(result);
 
-      expect(comment).toContain('<details>');
-      expect(comment).toContain('Orphaned variables');
-      expect(comment).toContain('OLD_VAR');
-      expect(comment).toContain('LEGACY_KEY');
+      // Orphaned section no longer rendered in new spec
+      expect(comment).not.toContain('Orphaned variables');
     });
 
     test('shows success message when clean', () => {
@@ -232,8 +232,7 @@ describe('output.js', () => {
 
       const comment = generatePRComment(result);
 
-      expect(comment).toContain('No env drift detected');
-      expect(comment).toContain('properly documented');
+      expect(comment).toContain('Canary Config found no env drift');
     });
 
     test('includes correct Patchwork footer', () => {
@@ -270,7 +269,7 @@ describe('output.js', () => {
 
       const comment = generatePRComment(result);
 
-      expect(comment).toMatch(/^## ⚠️ 1 var missing/);
+      expect(comment).toMatch(/^⚠️ Canary Config found 1 var/);
     });
   });
 });

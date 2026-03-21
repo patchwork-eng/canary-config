@@ -1,8 +1,8 @@
 # 🐦 Canary Config
 
-**Environment variable drift detection for production-ready codebases**
+**GitHub Action that catches missing env vars before they break CI, onboarding, or fresh deploys.**
 
-Canary Config catches the gap between what your code needs (`process.env.STRIPE_WEBHOOK_SECRET`) and what you've documented (`.env.example`). Stop silent deployment failures and onboarding confusion before they happen.
+Canary Config scans your repo for env vars referenced in code, compares them to `.env.example`, and comments on pull requests when required vars are missing. It catches the "worked locally, broke in CI or for the next developer" class of config bugs before merge. Runs entirely in your workflow — no external calls, no API key, and no code leaves your runner.
 
 ---
 

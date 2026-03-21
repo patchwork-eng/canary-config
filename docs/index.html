@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Canary Config — Your .env.example is lying. This catches it before prod does.</title>
-  <meta name="description" content="Canary Config is a GitHub Action that detects when env vars referenced in your code aren't documented in .env.example — before a deploy or new dev setup fails silently.">
+  <meta name="description" content="Canary Config is a GitHub Action that catches missing env vars before they break CI, onboarding, or fresh deploys. Scans your repo, diffs against .env.example, and comments on PRs. No external calls, no API key.">
   <link rel="canonical" href="https://canaryconfig.dev/">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -591,7 +591,7 @@
   <div class="container">
     <div class="hero-badge">🐦 GitHub Action</div>
     <h1>Your <em>.env.example</em> is lying.<br>This catches it before prod does.</h1>
-    <p>Canary Config detects when env vars referenced in your code aren't documented in <code style="font-family:monospace;font-size:0.9em;background:rgba(255,255,255,0.08);padding:2px 6px;border-radius:4px;">.env.example</code> — before a deploy or new dev setup fails silently.</p>
+    <p>Canary Config scans your repo for env vars referenced in code, compares them to <code style="font-family:monospace;font-size:0.9em;background:rgba(255,255,255,0.08);padding:2px 6px;border-radius:4px;">.env.example</code>, and comments on pull requests when required vars are missing. It catches the "worked locally, broke in CI or for the next developer" class of config bugs before merge. No external calls, no API key, no code leaves your runner.</p>
     <a href="#install" class="btn">Add to your repo</a>
 
     <!-- Hero: PR comment preview -->

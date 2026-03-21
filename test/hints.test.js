@@ -140,15 +140,18 @@ describe('[Hints] Context hints for HIGH confidence vars', () => {
 
     const comment = generatePRComment(result);
     expect(comment).toContain('JWT_SECRET');
+    expect(comment).not.toContain('JWT signing key');
     // Should show var but no hint (path doesn't contain auth/middleware/token)
     const lines = comment.split('\n');
-    const varLineIndex = lines.findIndex(l => l.includes('JWT_SECRET'));
+    const varLineIndex = lines.findIndex(l => l.includes('- JWT_SECRET'));
     expect(varLineIndex).toBeGreaterThan(-1);
-    // Next line should NOT be a hint (should be empty or another var)
-    const nextLine = lines[varLineIndex + 1];
-    if (nextLine && nextLine.trim()) {
-      // If next line has content, it should not be an indented hint
-      expect(nextLine).not.toMatch(/^\s{2}[A-Z]/);
+    // Line 2 should be "used in" line
+    expect(lines[varLineIndex + 1]).toContain('used in');
+    // Line 3 should NOT be a hint (should be empty or another var)
+    const line3 = lines[varLineIndex + 2];
+    if (line3 && line3.trim()) {
+      // If line 3 exists and is not empty, it should not be an indented hint starting with capital letter
+      expect(line3).not.toMatch(/^\s{2}[A-Z]/);
     }
   });
 
@@ -669,8 +672,16 @@ describe('[Hints] Context hints for HIGH confidence vars', () => {
     // Second var: no hint (no pattern match)
     expect(comment).toContain('MY_CUSTOM_VAR');
     const lines = comment.split('\n');
-    const customVarLineIndex = lines.findIndex(l => l.includes('MY_CUSTOM_VAR'));
+    const customVarLineIndex = lines.findIndex(l => l.includes('- MY_CUSTOM_VAR'));
     expect(customVarLineIndex).toBeGreaterThan(-1);
+    // Line 1: var name
+    expect(lines[customVarLineIndex]).toBe('- MY_CUSTOM_VAR');
+    // Line 2: used in location
+    expect(lines[customVarLineIndex + 1]).toContain('used in');
+    // Line 3: should not be a hint for MY_CUSTOM_VAR (should be next var or empty)
+    const line3 = lines[customVarLineIndex + 2];
+    // DATABASE_URL will be next, so line 3 should start with '- DATABASE_URL' not be a hint
+    expect(line3).toMatch(/^- [A-Z]/);
 
     // Third var: gets hint
     expect(comment).toContain('DATABASE_URL');
@@ -777,10 +788,10 @@ describe('[Hints] Context hints for HIGH confidence vars', () => {
   });
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // FORMAT: hint should appear on next line with 2-space indent
+  // FORMAT: 3-line format for HIGH confidence vars
   // ═══════════════════════════════════════════════════════════════════════════
 
-  test('Format: hint appears on line below var with 2-space indent', () => {
+  test('Format: 3-line format with hint (line 1: var, line 2: used in, line 3: hint)', () => {
     const result = {
       status: 'missing',
       missingFromTemplate: [
@@ -798,15 +809,18 @@ describe('[Hints] Context hints for HIGH confidence vars', () => {
     const lines = comment.split('\n');
 
     // Find var line
-    const varLineIndex = lines.findIndex(l => l.includes('STRIPE_WEBHOOK_SECRET'));
+    const varLineIndex = lines.findIndex(l => l.includes('- STRIPE_WEBHOOK_SECRET'));
     expect(varLineIndex).toBeGreaterThan(-1);
 
-    // Next line should be hint with 2-space indent
-    const hintLine = lines[varLineIndex + 1];
-    expect(hintLine).toBe('  Stripe webhook verification');
+    // Line 1: - VAR_NAME
+    expect(lines[varLineIndex]).toBe('- STRIPE_WEBHOOK_SECRET');
+    // Line 2: used in location
+    expect(lines[varLineIndex + 1]).toBe('  used in src/webhooks/stripe.ts:42');
+    // Line 3: hint
+    expect(lines[varLineIndex + 2]).toBe('  Stripe webhook verification');
   });
 
-  test('Format: var without hint has no indent line after it', () => {
+  test('Format: 2-line format without hint (line 1: var, line 2: used in)', () => {
     const result = {
       status: 'missing',
       missingFromTemplate: [
@@ -814,11 +828,6 @@ describe('[Hints] Context hints for HIGH confidence vars', () => {
           name: 'MY_CUSTOM_VAR',
           confidence: 'HIGH',
           refs: [{ file: 'src/config.ts', line: 10 }],
-        },
-        {
-          name: 'ANOTHER_VAR',
-          confidence: 'HIGH',
-          refs: [{ file: 'src/other.ts', line: 5 }],
         },
       ],
       orphanedInTemplate: [],
@@ -828,15 +837,19 @@ describe('[Hints] Context hints for HIGH confidence vars', () => {
     const comment = generatePRComment(result);
     const lines = comment.split('\n');
 
-    // Find first var line
-    const varLineIndex = lines.findIndex(l => l.includes('MY_CUSTOM_VAR'));
+    // Find var line
+    const varLineIndex = lines.findIndex(l => l.includes('- MY_CUSTOM_VAR'));
     expect(varLineIndex).toBeGreaterThan(-1);
 
-    // Next non-empty line should be another var or section boundary, not an indented hint
-    const nextLine = lines[varLineIndex + 1];
-    // If next line exists and is not empty, it should not start with spaces (no hint)
-    if (nextLine && nextLine.trim()) {
-      expect(nextLine).not.toMatch(/^\s{2}[A-Z]/);
+    // Line 1: - VAR_NAME
+    expect(lines[varLineIndex]).toBe('- MY_CUSTOM_VAR');
+    // Line 2: used in location
+    expect(lines[varLineIndex + 1]).toBe('  used in src/config.ts:10');
+    // Line 3: should NOT be a hint (should be empty or another var)
+    const line3 = lines[varLineIndex + 2];
+    if (line3 && line3.trim()) {
+      // If not empty, should be another var starting with '-' or a section marker
+      expect(line3).not.toMatch(/^\s{2}[A-Z]/);
     }
   });
 });

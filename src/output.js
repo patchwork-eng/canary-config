@@ -238,19 +238,14 @@ function generatePRComment(result) {
   const config = result.config || {};
 
   // One-line summary (CRITICAL - always include)
-  const summaryLines = [];
-  if (result.missingFromTemplate.length === 0 && result.orphanedInTemplate.length === 0) {
-    summaryLines.push('## ✅ No env drift detected\n');
-    summaryLines.push('All environment variables are properly documented.\n');
+  const missingCount = result.missingFromTemplate.length;
+  if (missingCount === 0 && result.orphanedInTemplate.length === 0) {
+    sections.summary = '✅ Canary Config found no env drift\n';
+  } else if (missingCount > 0) {
+    sections.summary = `⚠️ Canary Config found ${missingCount} var${missingCount === 1 ? '' : 's'} referenced in code but missing from .env.example\n`;
   } else {
-    const missingCount = result.missingFromTemplate.length;
-    if (missingCount > 0) {
-      summaryLines.push(`## ⚠️ ${missingCount} var${missingCount === 1 ? '' : 's'} missing from .env.example\n`);
-    } else {
-      summaryLines.push('## ✅ No missing environment variables\n');
-    }
+    sections.summary = '✅ Canary Config found no missing environment variables\n';
   }
-  sections.summary = summaryLines.join('\n');
 
   // Group by confidence level
   const highConfidence = result.missingFromTemplate.filter(v => v.confidence === 'HIGH');
@@ -260,10 +255,11 @@ function generatePRComment(result) {
   // HIGH confidence vars (HIGH priority - keep if possible)
   if (highConfidence.length > 0) {
     const highLines = [];
-    highLines.push('**HIGH**\n');
+    highLines.push('**HIGH confidence**\n');
     for (const item of highConfidence) {
       const firstRef = item.refs[0];
-      highLines.push(`\`${item.name}\` — ${firstRef.file}:${firstRef.line}`);
+      highLines.push(`- ${item.name}`);
+      highLines.push(`  used in ${firstRef.file}:${firstRef.line}`);
 
       // Add context hint if all 3 gates pass
       const hint = getHint(item.name, firstRef.file);
@@ -278,10 +274,11 @@ function generatePRComment(result) {
   // MEDIUM confidence vars (HIGH priority - keep if possible)
   if (mediumConfidence.length > 0) {
     const medLines = [];
-    medLines.push('**MEDIUM**\n');
+    medLines.push('**MEDIUM confidence**\n');
     for (const item of mediumConfidence) {
       const firstRef = item.refs[0];
-      medLines.push(`\`${item.name}\` — ${firstRef.file}:${firstRef.line}`);
+      medLines.push(`- ${item.name}`);
+      medLines.push(`  used in ${firstRef.file}:${firstRef.line}`);
     }
     medLines.push('');
     sections.medium = medLines.join('\n');
@@ -291,7 +288,7 @@ function generatePRComment(result) {
   const varsToAdd = [...highConfidence, ...mediumConfidence];
   if (varsToAdd.length > 0) {
     const copyPasteLines = [];
-    copyPasteLines.push('### To fix: Add to .env.example\n');
+    copyPasteLines.push('Suggested update to .env.example:\n');
     copyPasteLines.push('```env');
     for (const item of varsToAdd) {
       copyPasteLines.push(`${item.name}=`);
@@ -304,10 +301,15 @@ function generatePRComment(result) {
   if (lowConfidence.length > 0) {
     const lowLines = [];
     lowLines.push('<details>');
-    lowLines.push('<summary>Low-confidence detections (verify before adding)</summary>\n');
+    lowLines.push('<summary>LOW confidence</summary>\n');
     for (const item of lowConfidence) {
       const firstRef = item.refs[0];
-      lowLines.push(`- **\`${item.name}\`** — ${firstRef.file}:${firstRef.line}`);
+      const isDynamic = item.isDynamic || false;
+      lowLines.push(`- ${item.name}`);
+      lowLines.push(`  used in ${firstRef.file}:${firstRef.line}`);
+      if (isDynamic) {
+        lowLines.push(`  dynamic or indirect reference; review recommended`);
+      }
     }
     lowLines.push('</details>\n');
     sections.low = lowLines.join('\n');
@@ -317,44 +319,14 @@ function generatePRComment(result) {
   if (config.manual_vars && config.manual_vars.length > 0) {
     const manualLines = [];
     manualLines.push('<details>');
-    manualLines.push('<summary>Acknowledged dynamic vars (manual_vars)</summary>\n');
-    manualLines.push('These vars are set at runtime and excluded from checks:\n');
+    manualLines.push('<summary>Manual / runtime vars</summary>\n');
     for (const manualVar of config.manual_vars) {
       const name = typeof manualVar === 'object' ? manualVar.name : manualVar;
-      const description = typeof manualVar === 'object' && manualVar.description ? manualVar.description : '';
-      if (description) {
-        manualLines.push(`- **\`${name}\`** — ${description}`);
-      } else {
-        manualLines.push(`- **\`${name}\`**`);
-      }
+      manualLines.push(`- ${name}`);
     }
+    manualLines.push('\nDeclared in .canary.yml via manual_vars');
     manualLines.push('</details>\n');
     sections.manualVars = manualLines.join('\n');
-  }
-
-  // Orphaned vars (LOW priority - can truncate)
-  if (result.orphanedInTemplate.length > 0) {
-    const orphanedLines = [];
-    orphanedLines.push('<details>');
-    orphanedLines.push('<summary>Orphaned variables in .env.example</summary>\n');
-    orphanedLines.push(`These are declared in \`.env.example\` but not found in code. Safe to remove if intentional:\n`);
-    orphanedLines.push(`\`${result.orphanedInTemplate.join('`, `')}\``);
-    orphanedLines.push('</details>\n');
-    sections.orphaned = orphanedLines.join('\n');
-  }
-
-  // Dynamic refs (LOW priority - can truncate)
-  if (result.dynamicRefs.length > 0) {
-    const dynamicLines = [];
-    dynamicLines.push('<details>');
-    dynamicLines.push(`<summary>⚠️ ${result.dynamicRefs.length} dynamic env var reference(s) detected</summary>\n`);
-    dynamicLines.push('Dynamic references cannot be statically analyzed. Consider adding them to `manual_vars` in `.canary.yml`:\n');
-    const uniqueFiles = [...new Set(result.dynamicRefs.map(r => r.file))].slice(0, 10);
-    for (const file of uniqueFiles) {
-      dynamicLines.push(`- \`${file}\``);
-    }
-    dynamicLines.push('</details>\n');
-    sections.dynamic = dynamicLines.join('\n');
   }
 
   // Footer (CRITICAL - always include)
@@ -368,8 +340,6 @@ function generatePRComment(result) {
     sections.copyPaste,
     sections.low,
     sections.manualVars,
-    sections.orphaned,
-    sections.dynamic,
     sections.footer,
   ].filter(Boolean).join('\n');
 
@@ -389,26 +359,26 @@ function truncatePRComment(commentBody, maxLength = 65536) {
   const criticalSections = [];
   const optionalSections = [];
 
-  // Extract summary (first ## header)
-  const summaryMatch = commentBody.match(/^##[^\n]*\n[^\n]*\n/);
+  // Extract summary (first line starting with emoji)
+  const summaryMatch = commentBody.match(/^[⚠️✅][^\n]*\n/);
   if (summaryMatch) {
     criticalSections.push(summaryMatch[0]);
   }
 
   // Extract HIGH section
-  const highMatch = commentBody.match(/\*\*HIGH\*\*\n([\s\S]*?)(?=\n\*\*|###|<details>|---)/);
+  const highMatch = commentBody.match(/\*\*HIGH confidence\*\*\n([\s\S]*?)(?=\n\*\*|Suggested update|<details>|---)/);
   if (highMatch) {
-    criticalSections.push(`**HIGH**\n${highMatch[1]}`);
+    criticalSections.push(`**HIGH confidence**\n${highMatch[1]}`);
   }
 
   // Extract MEDIUM section
-  const mediumMatch = commentBody.match(/\*\*MEDIUM\*\*\n([\s\S]*?)(?=\n<details>|###|---)/);
+  const mediumMatch = commentBody.match(/\*\*MEDIUM confidence\*\*\n([\s\S]*?)(?=\n<details>|Suggested update|---)/);
   if (mediumMatch) {
-    criticalSections.push(`**MEDIUM**\n${mediumMatch[1]}`);
+    criticalSections.push(`**MEDIUM confidence**\n${mediumMatch[1]}`);
   }
 
   // Extract copy-paste block (critical for user action)
-  const copyPasteMatch = commentBody.match(/### To fix: Add to \.env\.example\n\n```env\n[\s\S]*?```\n/);
+  const copyPasteMatch = commentBody.match(/Suggested update to \.env\.example:\n\n```env\n[\s\S]*?```\n/);
   if (copyPasteMatch) {
     criticalSections.push(copyPasteMatch[0]);
   }
@@ -424,10 +394,8 @@ function truncatePRComment(commentBody, maxLength = 65536) {
 
   // Add truncation notice
   const truncatedSections = [];
-  if (commentBody.includes('Low-confidence')) truncatedSections.push('LOW confidence vars');
-  if (commentBody.includes('Orphaned variables')) truncatedSections.push('orphaned vars');
-  if (commentBody.includes('dynamic env var')) truncatedSections.push('dynamic refs');
-  if (commentBody.includes('Acknowledged dynamic vars')) truncatedSections.push('manual_vars');
+  if (commentBody.includes('LOW confidence')) truncatedSections.push('LOW confidence vars');
+  if (commentBody.includes('Manual / runtime vars')) truncatedSections.push('manual/runtime vars');
 
   const truncationNotice = `\n\n---\n⚠️ **Output truncated** — comment exceeded GitHub's 65k character limit.\n\nRemoved sections: ${truncatedSections.join(', ')}. All HIGH and MEDIUM confidence vars are shown above.\n`;
 
